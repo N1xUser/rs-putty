@@ -1,0 +1,7 @@
+{
+  "productName": "rs-putty",
+  "version": "0.3.0",
+  "identifier": "cl.local.rsputty",
+  "app": { "windows": [] },
+  "bundle": { "active": false, "icon": ["icons/icon.ico"] }
+}

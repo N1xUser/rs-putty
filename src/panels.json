@@ -1,0 +1,655 @@
+[
+  {
+    "name": "Session", "title": "Basic options for your rs-putty session", "parent": null,
+    "controls": [
+      {"id":43,"kind":"Static","style":0,"rect":[165,65,198,13],"text":"Host &Name (or IP address)","value":0},
+      {"id":44,"kind":"Edit","style":128,"rect":[165,80,198,20],"text":"","value":0,"active":true},
+      {"id":45,"kind":"Static","style":0,"rect":[368,65,63,13],"text":"&Port","value":0},
+      {"id":46,"kind":"Edit","style":128,"rect":[368,80,63,20],"text":"22","value":0,"active":true},
+      {"id":47,"kind":"Static","style":12,"rect":[165,104,266,13],"text":"Connection type:","value":0},
+      {"id":49,"kind":"Button","style":16393,"rect":[165,126,51,13],"text":"&SSH","value":1,"active":true},
+      {"id":50,"kind":"Button","style":16393,"rect":[221,126,51,13],"text":"Se&rial","value":0,"active":true},
+      {"id":51,"kind":"Button","style":16393,"rect":[276,126,47,13],"text":"O&ther:","value":0,"active":true},
+      {"id":53,"kind":"ComboBox","style":515,"rect":[332,122,99,21],"text":"","value":0,"items":["Telnet","Raw"],"active":true},
+      {"id":42,"kind":"Button","style":7,"rect":[155,46,287,102],"text":"Specify the destination you want to connect to","value":0},
+      {"id":55,"kind":"Static","style":0,"rect":[165,174,198,13],"text":"Sav&ed Sessions","value":0},
+      {"id":56,"kind":"Edit","style":128,"rect":[165,189,198,20],"text":"","value":0,"active":true},
+      {"id":58,"kind":"ListBox","style":193,"rect":[165,213,198,95],"text":"","value":0,"active":true},
+      {"id":59,"kind":"Button","style":16384,"rect":[368,213,63,23],"text":"&Load","value":0,"active":true},
+      {"id":60,"kind":"Button","style":16384,"rect":[368,241,63,23],"text":"Sa&ve","value":0,"active":true},
+      {"id":61,"kind":"Button","style":16384,"rect":[368,268,63,23],"text":"&Delete","value":0,"active":true},
+      {"id":54,"kind":"Button","style":7,"rect":[155,154,287,161],"text":"Load, save or delete a stored session","value":0},
+      {"id":63,"kind":"Static","style":0,"rect":[165,328,266,13],"text":"Close window on e&xit:","value":0},
+      {"id":64,"kind":"Button","style":16393,"rect":[165,343,63,13],"text":"Always","value":0,"active":true},
+      {"id":65,"kind":"Button","style":16393,"rect":[233,343,63,13],"text":"Never","value":0,"active":true},
+      {"id":66,"kind":"Button","style":16393,"rect":[300,343,126,13],"text":"Only on clean exit","value":1,"active":true},
+      {"id":62,"kind":"Button","style":7,"rect":[155,315,287,47],"text":"","value":0}
+    ]
+  },
+  {
+    "name": "Logging", "title": "Options controlling session logging", "parent": 0,
+    "controls": [
+      {"id":43,"kind":"Static","style":0,"rect":[165,52,266,13],"text":"Session logging:","value":0},
+      {"id":44,"kind":"Button","style":16393,"rect":[165,67,131,13],"text":"None","value":1,"active":true},
+      {"id":45,"kind":"Button","style":16393,"rect":[300,67,131,13],"text":"&Printable output","value":0},
+      {"id":46,"kind":"Button","style":16393,"rect":[165,85,131,13],"text":"A&ll session output","value":0,"active":true},
+      {"id":47,"kind":"Button","style":16393,"rect":[300,85,131,13],"text":"&SSH packets","value":0},
+      {"id":48,"kind":"Button","style":16393,"rect":[165,102,261,13],"text":"SSH packets and &raw data","value":0},
+      {"id":49,"kind":"Static","style":0,"rect":[165,120,266,13],"text":"Log &file name:","value":0},
+      {"id":50,"kind":"Edit","style":128,"rect":[165,137,198,20],"text":"rs-putty.log","value":0,"active":true},
+      {"id":51,"kind":"Button","style":16384,"rect":[368,135,63,23],"text":"Browse...","value":0,"active":true},
+      {"id":52,"kind":"Static","style":12,"rect":[165,163,266,26],"text":"(Log file name can contain &&Y, &&M, &&D for date, &&T for\ntime, &&H for host name, and &&P for port number)","value":0},
+      {"id":53,"kind":"Static","style":0,"rect":[165,193,266,13],"text":"What to do if th&e log file already exists:","value":0},
+      {"id":54,"kind":"Button","style":16393,"rect":[165,208,266,13],"text":"Always overwrite it","value":0,"active":true},
+      {"id":55,"kind":"Button","style":16393,"rect":[165,223,266,13],"text":"Always append to the end of it","value":0,"active":true},
+      {"id":56,"kind":"Button","style":16393,"rect":[165,237,261,13],"text":"Ask the user every time","value":1,"active":true},
+      {"id":57,"kind":"Button","style":16387,"rect":[165,255,266,13],"text":"Fl&ush log file frequently","value":1,"active":true},
+      {"id":58,"kind":"Button","style":16387,"rect":[165,273,266,13],"text":"&Include header","value":1,"active":true},
+      {"id":42,"kind":"Button","style":7,"rect":[155,39,287,254],"text":"","value":0},
+      {"id":60,"kind":"Button","style":16387,"rect":[165,319,266,13],"text":"Omit &known password fields","value":1},
+      {"id":61,"kind":"Button","style":16387,"rect":[165,336,266,13],"text":"Omit session &data","value":0},
+      {"id":59,"kind":"Button","style":7,"rect":[155,299,287,57],"text":"Options specific to SSH packet logging","value":0}
+    ]
+  },
+  {
+    "name": "Terminal", "title": "Options controlling the terminal emulation", "parent": null,
+    "controls": [
+      {"id":43,"kind":"Button","style":16387,"rect":[165,65,266,13],"text":"Auto &wrap mode initially on","value":1,"active":true},
+      {"id":44,"kind":"Button","style":16387,"rect":[165,83,266,13],"text":"&DEC Origin Mode initially on","value":0},
+      {"id":45,"kind":"Button","style":16387,"rect":[165,101,266,13],"text":"Implicit C&R in every LF","value":0,"active":true},
+      {"id":46,"kind":"Button","style":16387,"rect":[165,119,266,13],"text":"Implicit L&F in every CR","value":0,"active":true},
+      {"id":47,"kind":"Button","style":16387,"rect":[165,137,266,13],"text":"Us&e background colour to erase screen","value":1},
+      {"id":48,"kind":"Button","style":16387,"rect":[165,154,266,13],"text":"E&nable blinking text","value":0},
+      {"id":49,"kind":"Static","style":0,"rect":[165,172,266,13],"text":"An&swerback to ^E:","value":0},
+      {"id":50,"kind":"Edit","style":128,"rect":[165,187,266,20],"text":"rs-putty","value":0},
+      {"id":42,"kind":"Button","style":7,"rect":[155,46,287,167],"text":"Set various terminal options","value":0},
+      {"id":52,"kind":"Static","style":0,"rect":[165,239,266,13],"text":"&Local echo:","value":0},
+      {"id":53,"kind":"Button","style":16393,"rect":[165,254,86,13],"text":"Auto","value":1,"active":true},
+      {"id":54,"kind":"Button","style":16393,"rect":[255,254,86,13],"text":"Force on","value":0,"active":true},
+      {"id":55,"kind":"Button","style":16393,"rect":[345,254,81,13],"text":"Force off","value":0,"active":true},
+      {"id":56,"kind":"Static","style":0,"rect":[165,271,266,13],"text":"Local line edi&ting:","value":0},
+      {"id":57,"kind":"Button","style":16393,"rect":[165,286,86,13],"text":"Auto","value":1},
+      {"id":58,"kind":"Button","style":16393,"rect":[255,286,86,13],"text":"Force on","value":0},
+      {"id":59,"kind":"Button","style":16393,"rect":[345,286,81,13],"text":"Force off","value":0},
+      {"id":51,"kind":"Button","style":7,"rect":[155,219,287,86],"text":"Line discipline options","value":0},
+      {"id":61,"kind":"Static","style":0,"rect":[165,332,266,13],"text":"&Printer to send ANSI printer output to:","value":0},
+      {"id":62,"kind":"ComboBox","style":514,"rect":[165,346,266,21],"text":"","value":-1},
+      {"id":60,"kind":"Button","style":7,"rect":[155,312,287,60],"text":"Remote-controlled printing","value":0}
+    ]
+  },
+  {
+    "name": "Keyboard", "title": "Options controlling the effects of keys", "parent": 2,
+    "controls": [
+      {"id":43,"kind":"Static","style":0,"rect":[165,65,266,13],"text":"The &Backspace key","value":0},
+      {"id":44,"kind":"Button","style":16393,"rect":[165,80,131,13],"text":"Control-H","value":0,"active":true},
+      {"id":45,"kind":"Button","style":16393,"rect":[300,80,126,13],"text":"Control-? (127)","value":1,"active":true},
+      {"id":46,"kind":"Static","style":0,"rect":[165,98,266,13],"text":"Th&e Home and End keys","value":0},
+      {"id":47,"kind":"Button","style":16393,"rect":[165,112,131,13],"text":"Standard","value":1},
+      {"id":48,"kind":"Button","style":16393,"rect":[300,112,126,13],"text":"rxvt","value":0},
+      {"id":49,"kind":"Static","style":0,"rect":[165,130,266,13],"text":"The &Function keys and keypad","value":0},
+      {"id":50,"kind":"Button","style":16393,"rect":[165,145,63,13],"text":"ESC[n~","value":1},
+      {"id":51,"kind":"Button","style":16393,"rect":[233,145,63,13],"text":"Linux","value":0},
+      {"id":52,"kind":"Button","style":16393,"rect":[300,145,63,13],"text":"Xterm R6","value":0},
+      {"id":53,"kind":"Button","style":16393,"rect":[368,145,63,13],"text":"VT400","value":0},
+      {"id":54,"kind":"Button","style":16393,"rect":[165,163,63,13],"text":"VT100+","value":0},
+      {"id":55,"kind":"Button","style":16393,"rect":[233,163,63,13],"text":"SCO","value":0},
+      {"id":56,"kind":"Button","style":16393,"rect":[300,163,126,13],"text":"Xterm 216+","value":0},
+      {"id":57,"kind":"Static","style":0,"rect":[165,180,266,13],"text":"Shift/Ctrl/Alt &with the arrow keys","value":0},
+      {"id":58,"kind":"Button","style":16393,"rect":[165,195,131,13],"text":"Ctrl toggles app mode","value":1},
+      {"id":59,"kind":"Button","style":16393,"rect":[300,195,126,13],"text":"xterm-style bitmap","value":0},
+      {"id":42,"kind":"Button","style":7,"rect":[155,46,287,169],"text":"Change the sequences sent by:","value":0},
+      {"id":61,"kind":"Static","style":0,"rect":[165,241,266,13],"text":"Initial state of cu&rsor keys:","value":0},
+      {"id":62,"kind":"Button","style":16393,"rect":[165,255,86,13],"text":"Normal","value":1},
+      {"id":63,"kind":"Button","style":16393,"rect":[255,255,171,13],"text":"Application","value":0},
+      {"id":64,"kind":"Static","style":0,"rect":[165,273,266,13],"text":"I&nitial state of numeric keypad:","value":0},
+      {"id":65,"kind":"Button","style":16393,"rect":[165,288,86,13],"text":"Normal","value":1},
+      {"id":66,"kind":"Button","style":16393,"rect":[255,288,86,13],"text":"Application","value":0},
+      {"id":67,"kind":"Button","style":16393,"rect":[345,288,81,13],"text":"NetHack","value":0},
+      {"id":60,"kind":"Button","style":7,"rect":[155,221,287,86],"text":"Application keypad settings:","value":0},
+      {"id":69,"kind":"Button","style":16387,"rect":[165,333,266,13],"text":"Al&tGr acts as Compose key","value":0},
+      {"id":70,"kind":"Button","style":16387,"rect":[165,351,266,13],"text":"Control-Alt is &different from AltGr","value":1},
+      {"id":68,"kind":"Button","style":7,"rect":[155,314,287,57],"text":"Enable extra keyboard features:","value":0}
+    ]
+  },
+  {
+    "name": "Bell", "title": "Options controlling the terminal bell", "parent": 2,
+    "controls": [
+      {"id":43,"kind":"Static","style":0,"rect":[165,65,266,13],"text":"Action to happen when a &bell occurs:","value":0},
+      {"id":44,"kind":"Button","style":16393,"rect":[165,80,266,13],"text":"None (bell disabled)","value":0,"active":true},
+      {"id":45,"kind":"Button","style":16393,"rect":[165,94,266,13],"text":"Make default system alert sound","value":1,"active":true},
+      {"id":46,"kind":"Button","style":16393,"rect":[165,109,266,13],"text":"Visual bell (flash window)","value":0},
+      {"id":47,"kind":"Button","style":16393,"rect":[165,124,266,13],"text":"Beep using the PC speaker","value":0},
+      {"id":48,"kind":"Button","style":16393,"rect":[165,138,261,13],"text":"Play a custom sound file","value":0},
+      {"id":49,"kind":"Static","style":0,"rect":[165,156,266,13],"text":"Custom sound file to play as a bell:","value":0},
+      {"id":50,"kind":"Edit","style":128,"rect":[165,172,198,20],"text":"","value":0},
+      {"id":51,"kind":"Button","style":16384,"rect":[368,171,63,23],"text":"Browse...","value":0},
+      {"id":52,"kind":"Static","style":0,"rect":[165,198,266,13],"text":"Taskbar/capt&ion indication on bell:","value":0},
+      {"id":53,"kind":"Button","style":16393,"rect":[165,213,86,13],"text":"Disabled","value":1},
+      {"id":54,"kind":"Button","style":16393,"rect":[255,213,86,13],"text":"Flashing","value":0},
+      {"id":55,"kind":"Button","style":16393,"rect":[345,213,81,13],"text":"Steady","value":0},
+      {"id":42,"kind":"Button","style":7,"rect":[155,46,287,187],"text":"Set the style of bell","value":0},
+      {"id":57,"kind":"Button","style":16387,"rect":[165,258,266,13],"text":"Bell is temporarily &disabled when over-used","value":1},
+      {"id":58,"kind":"Static","style":0,"rect":[165,280,212,13],"text":"Over-use &means this many bells...","value":0},
+      {"id":59,"kind":"Edit","style":128,"rect":[381,276,50,20],"text":"5","value":0},
+      {"id":60,"kind":"Static","style":0,"rect":[165,304,212,13],"text":"... in &this many seconds","value":0},
+      {"id":61,"kind":"Edit","style":128,"rect":[381,301,50,20],"text":"2","value":0},
+      {"id":62,"kind":"Static","style":12,"rect":[165,325,266,13],"text":"The bell is re-enabled after a few seconds of silence.","value":0},
+      {"id":63,"kind":"Static","style":0,"rect":[165,346,212,13],"text":"&Seconds of silence required","value":0},
+      {"id":64,"kind":"Edit","style":128,"rect":[381,343,50,20],"text":"5","value":0},
+      {"id":56,"kind":"Button","style":7,"rect":[155,239,287,130],"text":"Control the bell overload behaviour","value":0}
+    ]
+  },
+  {
+    "name": "Features", "title": "Enabling and disabling advanced terminal features", "parent": 2,
+    "controls": [
+      {"id":43,"kind":"Button","style":16387,"rect":[165,52,266,13],"text":"Disable application c&ursor keys mode","value":0},
+      {"id":44,"kind":"Button","style":16387,"rect":[165,70,266,13],"text":"Disable application &keypad mode","value":0},
+      {"id":45,"kind":"Button","style":16387,"rect":[165,88,266,13],"text":"Disable &xterm-style mouse reporting","value":0},
+      {"id":46,"kind":"Button","style":16387,"rect":[165,106,266,13],"text":"Di&sable remote-controlled terminal resizing","value":0},
+      {"id":47,"kind":"Button","style":16387,"rect":[165,124,266,13],"text":"Disable s&witching to alternate terminal screen","value":0},
+      {"id":48,"kind":"Button","style":16387,"rect":[165,141,266,13],"text":"Disable remo&te-controlled window title changing","value":0},
+      {"id":49,"kind":"Static","style":0,"rect":[165,159,266,13],"text":"Response to remote title &query (SECURITY):","value":0},
+      {"id":50,"kind":"Button","style":16393,"rect":[165,174,86,13],"text":"None","value":0},
+      {"id":51,"kind":"Button","style":16393,"rect":[255,174,86,13],"text":"Empty string","value":1},
+      {"id":52,"kind":"Button","style":16393,"rect":[345,174,81,13],"text":"Window title","value":0},
+      {"id":53,"kind":"Button","style":16387,"rect":[165,192,266,13],"text":"Disabl&e remote-controlled clearing of scrollback","value":0},
+      {"id":54,"kind":"Button","style":16387,"rect":[165,210,266,13],"text":"Disa&ble destructive backspace on server sending ^?","value":0},
+      {"id":55,"kind":"Button","style":16387,"rect":[165,228,266,13],"text":"Disable &remote-controlled character set configuration","value":0},
+      {"id":56,"kind":"Button","style":16387,"rect":[165,245,266,13],"text":"Disab&le Arabic text shaping","value":0},
+      {"id":57,"kind":"Button","style":16387,"rect":[165,263,266,13],"text":"&Disable bidirectional text display","value":0},
+      {"id":42,"kind":"Button","style":7,"rect":[155,39,287,244],"text":"","value":0}
+    ]
+  },
+  {
+    "name": "Window", "title": "Options controlling rs-putty's window", "parent": null,
+    "controls": [
+      {"id":43,"kind":"Static","style":0,"rect":[165,65,131,13],"text":"Colu&mns","value":0},
+      {"id":44,"kind":"Edit","style":128,"rect":[165,80,131,20],"text":"80","value":0},
+      {"id":45,"kind":"Static","style":0,"rect":[300,65,131,13],"text":"&Rows","value":0},
+      {"id":46,"kind":"Edit","style":128,"rect":[300,80,131,20],"text":"24","value":0},
+      {"id":47,"kind":"Static","style":0,"rect":[165,104,266,13],"text":"When window is resi&zed:","value":0},
+      {"id":48,"kind":"Button","style":16393,"rect":[165,119,266,13],"text":"Change the number of rows and columns","value":1},
+      {"id":49,"kind":"Button","style":16393,"rect":[165,133,266,13],"text":"Change the size of the font","value":0},
+      {"id":50,"kind":"Button","style":16393,"rect":[165,148,266,13],"text":"Change font size only when maximised","value":0},
+      {"id":51,"kind":"Button","style":16393,"rect":[165,163,261,13],"text":"Forbid resizing completely","value":0},
+      {"id":42,"kind":"Button","style":7,"rect":[155,46,287,137],"text":"Set the size of the window","value":0},
+      {"id":53,"kind":"Static","style":0,"rect":[165,211,131,13],"text":"Line&s of scrollback","value":0},
+      {"id":54,"kind":"Edit","style":128,"rect":[300,208,131,20],"text":"2000","value":0},
+      {"id":55,"kind":"Button","style":16387,"rect":[165,232,266,13],"text":"&Display scrollbar","value":1},
+      {"id":56,"kind":"Button","style":16387,"rect":[165,250,266,13],"text":"D&isplay scrollbar in full screen mode","value":0},
+      {"id":57,"kind":"Button","style":16387,"rect":[165,268,266,13],"text":"Reset scrollbac&k on keypress","value":0},
+      {"id":58,"kind":"Button","style":16387,"rect":[165,286,266,13],"text":"Reset scrollback on dis&play activity","value":1},
+      {"id":59,"kind":"Button","style":16387,"rect":[165,304,266,13],"text":"Push &erased text into scrollback","value":1},
+      {"id":52,"kind":"Button","style":7,"rect":[155,189,287,135],"text":"Control the scrollback in the window","value":0}
+    ]
+  },
+  {
+    "name": "Appearance", "title": "Configure the appearance of rs-putty's window", "parent": 6,
+    "controls": [
+      {"id":43,"kind":"Static","style":0,"rect":[165,65,266,13],"text":"Cursor appearance:","value":0},
+      {"id":44,"kind":"Button","style":16393,"rect":[165,80,86,13],"text":"B&lock","value":1,"active":true},
+      {"id":45,"kind":"Button","style":16393,"rect":[255,80,86,13],"text":"&Underline","value":0,"active":true},
+      {"id":46,"kind":"Button","style":16393,"rect":[345,80,81,13],"text":"&Vertical line","value":0,"active":true},
+      {"id":47,"kind":"Button","style":16387,"rect":[165,98,266,13],"text":"Cursor &blinks","value":0,"active":true},
+      {"id":42,"kind":"Button","style":7,"rect":[155,46,287,72],"text":"Adjust the use of the cursor","value":0},
+      {"id":49,"kind":"Static","style":12,"rect":[165,143,266,13],"text":"Fo&nt used in the terminal window","value":0},
+      {"id":50,"kind":"Static","style":0,"rect":[165,166,198,13],"text":"Font: Courier New, 10-point","value":0},
+      {"id":51,"kind":"Button","style":16384,"rect":[368,161,63,23],"text":"Change...","value":0},
+      {"id":52,"kind":"Button","style":16387,"rect":[165,189,266,13],"text":"Allow selection of variable-pitch fonts","value":0},
+      {"id":53,"kind":"Static","style":0,"rect":[165,206,266,13],"text":"Font &quality:","value":0},
+      {"id":54,"kind":"Button","style":16393,"rect":[165,221,131,13],"text":"Antialiased","value":0},
+      {"id":55,"kind":"Button","style":16393,"rect":[300,221,131,13],"text":"Non-Antialiased","value":0},
+      {"id":56,"kind":"Button","style":16393,"rect":[165,239,131,13],"text":"ClearType","value":0},
+      {"id":57,"kind":"Button","style":16393,"rect":[300,239,126,13],"text":"Default","value":1},
+      {"id":48,"kind":"Button","style":7,"rect":[155,124,287,135],"text":"Font settings","value":0},
+      {"id":59,"kind":"Button","style":16387,"rect":[165,284,266,13],"text":"Hide mouse &pointer when typing in window","value":0},
+      {"id":58,"kind":"Button","style":7,"rect":[155,265,287,39],"text":"Adjust the use of the mouse pointer","value":0},
+      {"id":61,"kind":"Static","style":0,"rect":[165,333,212,13],"text":"Gap b&etween text and window edge:","value":0},
+      {"id":62,"kind":"Edit","style":128,"rect":[381,330,50,20],"text":"1","value":0},
+      {"id":63,"kind":"Button","style":16387,"rect":[165,354,266,13],"text":"&Sunken-edge border (slightly thicker)","value":0},
+      {"id":60,"kind":"Button","style":7,"rect":[155,310,287,63],"text":"Adjust the window border","value":0}
+    ]
+  },
+  {
+    "name": "Behaviour", "title": "Configure the behaviour of rs-putty's window", "parent": 6,
+    "controls": [
+      {"id":43,"kind":"Static","style":0,"rect":[165,65,266,13],"text":"Window &title:","value":0},
+      {"id":44,"kind":"Edit","style":128,"rect":[165,80,266,20],"text":"","value":0,"active":true},
+      {"id":45,"kind":"Button","style":16387,"rect":[165,104,266,13],"text":"Separate w&indow and icon titles","value":0},
+      {"id":42,"kind":"Button","style":7,"rect":[155,46,287,78],"text":"Adjust the behaviour of the window title","value":0},
+      {"id":47,"kind":"Button","style":16387,"rect":[165,137,266,13],"text":"&Warn before closing window","value":1},
+      {"id":48,"kind":"Button","style":16387,"rect":[165,154,266,13],"text":"Window closes on ALT-F&4","value":1},
+      {"id":49,"kind":"Button","style":16387,"rect":[165,172,266,13],"text":"S&ystem menu appears on ALT-Space","value":0},
+      {"id":50,"kind":"Button","style":16387,"rect":[165,190,266,13],"text":"System menu appears on A&LT alone","value":0},
+      {"id":51,"kind":"Button","style":16387,"rect":[165,208,266,13],"text":"&Ensure window is always on top","value":0},
+      {"id":52,"kind":"Button","style":16387,"rect":[165,226,266,13],"text":"&Full screen on Alt-Enter","value":0},
+      {"id":46,"kind":"Button","style":7,"rect":[155,124,287,122],"text":"","value":0}
+    ]
+  },
+  {
+    "name": "Translation", "title": "Options controlling character set translation", "parent": 6,
+    "controls": [
+      {"id":43,"kind":"Static","style":0,"rect":[165,65,266,13],"text":"&Remote character set:","value":0},
+      {"id":44,"kind":"ComboBox","style":514,"rect":[165,80,266,21],"text":"","value":0,"items":["UTF-8"]},
+      {"id":45,"kind":"Static","style":12,"rect":[165,104,266,39],"text":"(Codepages supported by Windows but not listed here,\nsuch as CP866 on many systems, can be entered\nmanually)","value":0},
+      {"id":42,"kind":"Button","style":7,"rect":[155,46,287,104],"text":"Character set translation","value":0},
+      {"id":47,"kind":"Button","style":16387,"rect":[165,163,266,13],"text":"Treat CJK ambiguous characters as &wide","value":0},
+      {"id":48,"kind":"Button","style":16387,"rect":[165,180,266,13],"text":"Cap&s Lock acts as Cyrillic switch","value":0},
+      {"id":46,"kind":"Button","style":7,"rect":[155,150,287,50],"text":"","value":0},
+      {"id":50,"kind":"Static","style":0,"rect":[165,226,266,13],"text":"Handling of line drawing characters:","value":0},
+      {"id":51,"kind":"Button","style":16393,"rect":[165,241,266,13],"text":"&Use Unicode line drawing code points","value":1},
+      {"id":52,"kind":"Button","style":16393,"rect":[165,255,266,13],"text":"&Poor man's line drawing (+, - and |)","value":0},
+      {"id":53,"kind":"Button","style":16393,"rect":[165,270,266,13],"text":"Font has &XWindows encoding","value":0},
+      {"id":54,"kind":"Button","style":16393,"rect":[165,284,266,13],"text":"Use font in &both ANSI and OEM modes","value":0},
+      {"id":55,"kind":"Button","style":16393,"rect":[165,299,261,13],"text":"Us&e font in OEM mode only","value":0},
+      {"id":56,"kind":"Button","style":16387,"rect":[165,317,266,13],"text":"Copy an&d paste line drawing characters as lqqqk","value":0},
+      {"id":57,"kind":"Button","style":16387,"rect":[165,335,266,13],"text":"Enable VT100 line drawing even in UTF-&8 mode","value":0},
+      {"id":49,"kind":"Button","style":7,"rect":[155,206,287,148],"text":"Adjust how rs-putty handles line drawing characters","value":0}
+    ]
+  },
+  {
+    "name": "Selection", "title": "Options controlling copy and paste", "parent": 6,
+    "controls": [
+      {"id":43,"kind":"Static","style":0,"rect":[165,65,266,13],"text":"Action of &mouse buttons:","value":0},
+      {"id":44,"kind":"Button","style":16393,"rect":[165,80,266,13],"text":"Windows (Middle extends, Right brings up menu)","value":0},
+      {"id":45,"kind":"Button","style":16393,"rect":[165,94,266,13],"text":"Compromise (Middle extends, Right pastes)","value":1},
+      {"id":46,"kind":"Button","style":16393,"rect":[165,109,261,13],"text":"xterm (Right extends, Middle pastes)","value":0},
+      {"id":47,"kind":"Button","style":16387,"rect":[165,127,266,13],"text":"Shift overrides a&pplication's use of mouse","value":1},
+      {"id":48,"kind":"Static","style":0,"rect":[165,145,266,13],"text":"Default selection mode (Alt+drag does the other one):","value":0},
+      {"id":49,"kind":"Button","style":16393,"rect":[165,159,131,13],"text":"&Normal","value":1},
+      {"id":50,"kind":"Button","style":16393,"rect":[300,159,126,13],"text":"&Rectangular block","value":0},
+      {"id":42,"kind":"Button","style":7,"rect":[155,46,287,133],"text":"Control use of mouse","value":0},
+      {"id":52,"kind":"Button","style":16387,"rect":[165,205,266,13],"text":"Auto-copy selected text to system clipboard","value":1},
+      {"id":53,"kind":"Static","style":0,"rect":[165,226,104,13],"text":"Mouse paste action:","value":0},
+      {"id":54,"kind":"ComboBox","style":515,"rect":[273,223,158,21],"text":"","value":2,"items":["No action","Last selected text","System clipboard"]},
+      {"id":55,"kind":"Static","style":0,"rect":[165,250,104,13],"text":"{Ctrl,Shift} + Ins:","value":0},
+      {"id":56,"kind":"ComboBox","style":515,"rect":[273,247,158,21],"text":"","value":2,"items":["No action","Last selected text","System clipboard"]},
+      {"id":57,"kind":"Static","style":0,"rect":[165,275,104,13],"text":"Ctrl + Shift + {C,V}:","value":0},
+      {"id":58,"kind":"ComboBox","style":515,"rect":[273,271,158,21],"text":"","value":2,"items":["No action","Last selected text","System clipboard"]},
+      {"id":51,"kind":"Button","style":7,"rect":[155,185,287,112],"text":"Assign copy/paste actions to clipboards","value":0},
+      {"id":60,"kind":"Button","style":16387,"rect":[165,323,266,13],"text":"Permit control characters in pasted text","value":0},
+      {"id":59,"kind":"Button","style":7,"rect":[155,304,287,39],"text":"Control pasting of text from clipboard to terminal","value":0}
+    ]
+  },
+  {
+    "name": "Copy", "title": "Options controlling copying from terminal to clipboard", "parent": 10,
+    "controls": [
+      {"id":43,"kind":"Static","style":0,"rect":[165,65,266,13],"text":"Charact&er classes:","value":0},
+      {"id":44,"kind":"ListBox","style":201,"rect":[165,80,266,69],"text":"","value":0},
+      {"id":45,"kind":"Static","style":0,"rect":[165,158,86,13],"text":"Se&t to class","value":0},
+      {"id":46,"kind":"Edit","style":128,"rect":[255,154,86,20],"text":"","value":0},
+      {"id":47,"kind":"Button","style":16384,"rect":[345,154,86,23],"text":"&Set","value":0},
+      {"id":42,"kind":"Button","style":7,"rect":[155,46,287,138],"text":"Classes of character that group together","value":0},
+      {"id":49,"kind":"Button","style":16387,"rect":[165,210,266,13],"text":"Copy to clipboard in RT&F as well as plain text","value":0},
+      {"id":48,"kind":"Button","style":7,"rect":[155,190,287,39],"text":"Formatting of copied characters","value":0}
+    ]
+  },
+  {
+    "name": "Colours", "title": "Options controlling use of colours", "parent": 6,
+    "controls": [
+      {"id":43,"kind":"Button","style":16387,"rect":[165,65,266,13],"text":"Allow term&inal to specify ANSI colours","value":1},
+      {"id":44,"kind":"Button","style":16387,"rect":[165,83,266,13],"text":"Allow terminal to use xterm &256-colour mode","value":1},
+      {"id":45,"kind":"Button","style":16387,"rect":[165,101,266,13],"text":"Allow terminal to use 2&4-bit colours","value":1},
+      {"id":46,"kind":"Static","style":0,"rect":[165,119,266,13],"text":"Indicate &bolded text by changing:","value":0},
+      {"id":47,"kind":"Button","style":16393,"rect":[165,133,86,13],"text":"The font","value":0},
+      {"id":48,"kind":"Button","style":16393,"rect":[255,133,86,13],"text":"The colour","value":1},
+      {"id":49,"kind":"Button","style":16393,"rect":[345,133,81,13],"text":"Both","value":0},
+      {"id":50,"kind":"Button","style":16387,"rect":[165,151,266,13],"text":"Attempt to use &logical palettes","value":0},
+      {"id":51,"kind":"Button","style":16387,"rect":[165,169,266,13],"text":"U&se system colours","value":0},
+      {"id":42,"kind":"Button","style":7,"rect":[155,46,287,143],"text":"General options for colour usage","value":0},
+      {"id":53,"kind":"Static","style":12,"rect":[165,215,266,26],"text":"Select a colour from the list, and then click the Modify\nbutton to change its appearance.","value":0},
+      {"id":54,"kind":"Static","style":0,"rect":[165,245,176,13],"text":"Select a colo&ur to adjust:","value":0},
+      {"id":55,"kind":"ListBox","style":193,"rect":[165,260,176,95],"text":"","value":0,"items":["Default Foreground","Default Bold Foreground","Default Background","Default Bold Background","Cursor Text","Cursor Colour","ANSI Black","ANSI Black Bold","ANSI Red","ANSI Red Bold","ANSI Green","ANSI Green Bold","ANSI Yellow","ANSI Yellow Bold","ANSI Blue","ANSI Blue Bold","ANSI Magenta","ANSI Magenta Bold","ANSI Cyan","ANSI Cyan Bold","ANSI White","ANSI White Bold"]},
+      {"id":56,"kind":"Static","style":12,"rect":[345,245,86,13],"text":"RGB value:","value":0},
+      {"id":57,"kind":"Static","style":0,"rect":[345,267,41,13],"text":"&Red","value":0},
+      {"id":58,"kind":"Edit","style":128,"rect":[390,263,41,20],"text":"","value":0},
+      {"id":59,"kind":"Static","style":0,"rect":[345,291,41,13],"text":"Gree&n","value":0},
+      {"id":60,"kind":"Edit","style":128,"rect":[390,288,41,20],"text":"","value":0},
+      {"id":61,"kind":"Static","style":0,"rect":[345,315,41,13],"text":"Blu&e","value":0},
+      {"id":62,"kind":"Edit","style":128,"rect":[390,312,41,20],"text":"","value":0},
+      {"id":63,"kind":"Button","style":16384,"rect":[345,336,86,23],"text":"&Modify","value":0},
+      {"id":52,"kind":"Button","style":7,"rect":[155,195,287,171],"text":"Adjust the precise colours rs-putty displays","value":0}
+    ]
+  },
+  {
+    "name": "Connection", "title": "Options controlling the connection", "parent": null,
+    "controls": [
+      {"id":43,"kind":"Static","style":0,"rect":[165,68,212,13],"text":"Seconds between &keepalives (0 to turn off)","value":0},
+      {"id":44,"kind":"Edit","style":128,"rect":[381,65,50,20],"text":"0","value":0,"active":true},
+      {"id":42,"kind":"Button","style":7,"rect":[155,46,287,46],"text":"Sending of null packets to keep session active","value":0},
+      {"id":46,"kind":"Button","style":16387,"rect":[165,117,266,13],"text":"Disable &Nagle's algorithm (TCP_NODELAY option)","value":1,"active":true},
+      {"id":47,"kind":"Button","style":16387,"rect":[165,135,266,13],"text":"Enable TC&P keepalives (SO_KEEPALIVE option)","value":0},
+      {"id":45,"kind":"Button","style":7,"rect":[155,98,287,57],"text":"Low-level TCP connection options","value":0},
+      {"id":50,"kind":"Button","style":16393,"rect":[165,180,86,13],"text":"A&uto","value":1},
+      {"id":51,"kind":"Button","style":16393,"rect":[255,180,86,13],"text":"IPv&4","value":0},
+      {"id":52,"kind":"Button","style":16393,"rect":[345,180,81,13],"text":"IPv&6","value":0},
+      {"id":48,"kind":"Button","style":7,"rect":[155,161,287,39],"text":"Internet protocol version","value":0},
+      {"id":54,"kind":"Static","style":0,"rect":[165,226,266,13],"text":"Logical na&me of remote host (e.g. for SSH key lookup):","value":0},
+      {"id":55,"kind":"Edit","style":128,"rect":[165,241,266,20],"text":"","value":0},
+      {"id":53,"kind":"Button","style":7,"rect":[155,206,287,60],"text":"Logical name of remote host","value":0}
+    ]
+  },
+  {
+    "name": "Data", "title": "Data to send to the server", "parent": 13,
+    "controls": [
+      {"id":43,"kind":"Static","style":0,"rect":[165,68,131,13],"text":"A&uto-login username","value":0},
+      {"id":44,"kind":"Edit","style":128,"rect":[300,65,131,20],"text":"","value":0,"active":true},
+      {"id":45,"kind":"Static","style":0,"rect":[165,89,266,13],"text":"Whe&n username is not specified:","value":0},
+      {"id":46,"kind":"Button","style":16393,"rect":[165,104,63,13],"text":"Prompt","value":1,"active":true},
+      {"id":47,"kind":"Button","style":16393,"rect":[233,104,194,13],"text":"Use system username (%USERNAME%)","value":0,"active":true},
+      {"id":42,"kind":"Button","style":7,"rect":[155,46,287,78],"text":"Login details","value":0},
+      {"id":49,"kind":"Static","style":0,"rect":[165,153,131,13],"text":"&Terminal-type string","value":0},
+      {"id":50,"kind":"Edit","style":128,"rect":[300,150,131,20],"text":"xterm-256color","value":0,"active":true},
+      {"id":51,"kind":"Static","style":0,"rect":[165,177,131,13],"text":"Terminal &speeds","value":0},
+      {"id":52,"kind":"Edit","style":128,"rect":[300,174,131,20],"text":"38400,38400","value":0},
+      {"id":48,"kind":"Button","style":7,"rect":[155,130,287,70],"text":"Terminal details","value":0},
+      {"id":54,"kind":"Static","style":0,"rect":[165,229,81,13],"text":"&Variable","value":0},
+      {"id":55,"kind":"Edit","style":128,"rect":[251,226,126,20],"text":"","value":0},
+      {"id":56,"kind":"Static","style":0,"rect":[165,254,81,13],"text":"Va&lue","value":0},
+      {"id":57,"kind":"Edit","style":128,"rect":[251,250,126,20],"text":"","value":0},
+      {"id":58,"kind":"Button","style":16384,"rect":[381,226,50,23],"text":"A&dd","value":0},
+      {"id":59,"kind":"Button","style":16384,"rect":[381,254,50,23],"text":"&Remove","value":0},
+      {"id":61,"kind":"ListBox","style":193,"rect":[165,281,266,43],"text":"","value":0},
+      {"id":53,"kind":"Button","style":7,"rect":[155,206,287,125],"text":"Environment variables","value":0}
+    ]
+  },
+  {
+    "name": "Proxy", "title": "Options controlling proxy usage", "parent": 13,
+    "controls": [
+      {"id":43,"kind":"Static","style":0,"rect":[165,55,77,13],"text":"Proxy &type:","value":0},
+      {"id":44,"kind":"ComboBox","style":515,"rect":[246,52,185,21],"text":"","value":0,"items":["None","SOCKS 5","SOCKS 4","HTTP CONNECT","SSH to proxy and use port forwarding","SSH to proxy and execute a command","SSH to proxy and invoke a subsystem","Local (run a subprogram to connect)","'Telnet' (send an ad-hoc command)"]},
+      {"id":45,"kind":"Static","style":0,"rect":[165,76,212,13],"text":"Prox&y hostname","value":0},
+      {"id":46,"kind":"Edit","style":128,"rect":[165,91,212,20],"text":"proxy","value":0},
+      {"id":47,"kind":"Static","style":0,"rect":[381,76,50,13],"text":"&Port","value":0},
+      {"id":48,"kind":"Edit","style":128,"rect":[381,91,50,20],"text":"80","value":0},
+      {"id":49,"kind":"Static","style":0,"rect":[165,115,266,13],"text":"&Exclude Hosts/IPs","value":0},
+      {"id":50,"kind":"Edit","style":128,"rect":[165,130,266,20],"text":"","value":0},
+      {"id":51,"kind":"Button","style":16387,"rect":[165,154,266,13],"text":"Consider pro&xying local host connections","value":0},
+      {"id":52,"kind":"Static","style":0,"rect":[165,172,266,13],"text":"&Do DNS name lookup at proxy end:","value":0},
+      {"id":53,"kind":"Button","style":16393,"rect":[165,187,86,13],"text":"No","value":0},
+      {"id":54,"kind":"Button","style":16393,"rect":[255,187,86,13],"text":"Auto","value":1},
+      {"id":55,"kind":"Button","style":16393,"rect":[345,187,81,13],"text":"Yes","value":0},
+      {"id":56,"kind":"Static","style":0,"rect":[165,208,104,13],"text":"&Username","value":0},
+      {"id":57,"kind":"Edit","style":128,"rect":[273,205,158,20],"text":"","value":0},
+      {"id":58,"kind":"Static","style":0,"rect":[165,232,104,13],"text":"Pass&word","value":0},
+      {"id":59,"kind":"Edit","style":160,"rect":[273,229,158,20],"text":"","value":0},
+      {"id":60,"kind":"Static","style":0,"rect":[165,254,266,13],"text":"Co&mmand to send to proxy (for some types)","value":0},
+      {"id":61,"kind":"Edit","style":128,"rect":[165,268,266,20],"text":"connect %host %port\\n","value":0},
+      {"id":62,"kind":"Static","style":0,"rect":[165,293,266,13],"text":"P&rint proxy diagnostics in the terminal window","value":0},
+      {"id":63,"kind":"Button","style":16393,"rect":[165,307,50,13],"text":"No","value":1},
+      {"id":64,"kind":"Button","style":16393,"rect":[219,307,50,13],"text":"Yes","value":0},
+      {"id":65,"kind":"Button","style":16393,"rect":[273,307,153,13],"text":"Only until session starts","value":0},
+      {"id":42,"kind":"Button","style":7,"rect":[155,39,287,288],"text":"","value":0}
+    ]
+  },
+  {
+    "name": "SSH", "title": "Options controlling SSH connections", "parent": 13,
+    "controls": [
+      {"id":43,"kind":"Static","style":0,"rect":[165,65,266,13],"text":"&Remote command:","value":0},
+      {"id":44,"kind":"Edit","style":128,"rect":[165,80,266,20],"text":"","value":0,"active":true},
+      {"id":42,"kind":"Button","style":7,"rect":[155,46,287,60],"text":"Data to send to the server","value":0},
+      {"id":46,"kind":"Button","style":16387,"rect":[165,132,266,13],"text":"Do&n't start a shell or command at all","value":0},
+      {"id":47,"kind":"Button","style":16387,"rect":[165,150,266,13],"text":"&Enable compression","value":0},
+      {"id":48,"kind":"Static","style":0,"rect":[165,167,266,13],"text":"SSH protocol version:","value":0},
+      {"id":49,"kind":"Button","style":16393,"rect":[165,182,131,13],"text":"&2","value":1},
+      {"id":50,"kind":"Button","style":16393,"rect":[300,182,126,13],"text":"&1 (INSECURE)","value":0},
+      {"id":45,"kind":"Button","style":7,"rect":[155,112,287,89],"text":"Protocol options","value":0},
+      {"id":52,"kind":"Button","style":16387,"rect":[165,228,266,13],"text":"&Share SSH connections if possible","value":0},
+      {"id":53,"kind":"Static","style":12,"rect":[165,245,266,13],"text":"Permitted roles in a shared connection:","value":0},
+      {"id":54,"kind":"Button","style":16387,"rect":[165,263,266,13],"text":"&Upstream (connecting to the real server)","value":1},
+      {"id":55,"kind":"Button","style":16387,"rect":[165,281,266,13],"text":"&Downstream (connecting to the upstream rs-putty)","value":1},
+      {"id":51,"kind":"Button","style":7,"rect":[155,208,287,93],"text":"Sharing an SSH connection between rs-putty tools","value":0}
+    ]
+  },
+  {
+    "name": "Kex", "title": "Options controlling SSH key exchange", "parent": 16,
+    "controls": [
+      {"id":43,"kind":"Static","style":0,"rect":[165,65,266,13],"text":"Algorithm &selection policy:","value":0},
+      {"id":44,"kind":"ListBox","style":192,"rect":[179,80,198,147],"text":"","value":0},
+      {"id":45,"kind":"Button","style":16384,"rect":[381,128,50,23],"text":"&Up","value":0},
+      {"id":46,"kind":"Button","style":16384,"rect":[381,156,50,23],"text":"&Down","value":0},
+      {"id":47,"kind":"Button","style":16387,"rect":[165,232,266,13],"text":"Attempt GSSAPI &key exchange","value":1},
+      {"id":42,"kind":"Button","style":7,"rect":[155,46,287,206],"text":"Key exchange algorithm options","value":0},
+      {"id":49,"kind":"Static","style":0,"rect":[165,281,212,13],"text":"Max minu&tes before rekey (0 for no limit)","value":0},
+      {"id":50,"kind":"Edit","style":128,"rect":[381,278,50,20],"text":"60","value":0},
+      {"id":51,"kind":"Static","style":0,"rect":[165,306,212,13],"text":"Minutes between GSS checks (0 for never)","value":0},
+      {"id":52,"kind":"Edit","style":128,"rect":[381,302,50,20],"text":"2","value":0},
+      {"id":53,"kind":"Static","style":0,"rect":[165,330,212,13],"text":"Ma&x data before rekey (0 for no limit)","value":0},
+      {"id":54,"kind":"Edit","style":128,"rect":[381,327,50,20],"text":"","value":0},
+      {"id":55,"kind":"Static","style":12,"rect":[165,351,266,13],"text":"(Use 1M for 1 megabyte, 1G for 1 gigabyte etc)","value":0},
+      {"id":48,"kind":"Button","style":7,"rect":[155,258,287,112],"text":"Options controlling key re-exchange","value":0}
+    ]
+  },
+  {
+    "name": "Host keys", "title": "Options controlling SSH host keys", "parent": 16,
+    "controls": [
+      {"id":43,"kind":"Static","style":0,"rect":[165,65,266,13],"text":"Algorithm &selection policy:","value":0},
+      {"id":44,"kind":"ListBox","style":192,"rect":[179,80,198,69],"text":"","value":0},
+      {"id":45,"kind":"Button","style":16384,"rect":[381,89,50,23],"text":"&Up","value":0},
+      {"id":46,"kind":"Button","style":16384,"rect":[381,117,50,23],"text":"&Down","value":0},
+      {"id":47,"kind":"Button","style":16387,"rect":[165,154,266,13],"text":"&Prefer algorithms for which a host key is known","value":1},
+      {"id":42,"kind":"Button","style":7,"rect":[155,46,287,128],"text":"Host key algorithm preference","value":0},
+      {"id":49,"kind":"Static","style":12,"rect":[165,200,198,13],"text":"Host keys or fingerprints to accept:","value":0},
+      {"id":51,"kind":"ListBox","style":193,"rect":[165,228,266,30],"text":"","value":0},
+      {"id":52,"kind":"Button","style":16384,"rect":[368,200,63,23],"text":"&Remove","value":0},
+      {"id":53,"kind":"Static","style":0,"rect":[165,267,36,13],"text":"&Key","value":0},
+      {"id":54,"kind":"Edit","style":128,"rect":[206,263,158,20],"text":"","value":0},
+      {"id":55,"kind":"Button","style":16384,"rect":[368,263,63,23],"text":"Add ke&y","value":0},
+      {"id":48,"kind":"Button","style":7,"rect":[155,180,287,112],"text":"Manually configure host keys for this connection","value":0},
+      {"id":57,"kind":"Button","style":16384,"rect":[165,319,266,23],"text":"Configure host CAs","value":0},
+      {"id":56,"kind":"Button","style":7,"rect":[155,299,287,49],"text":"Configure trusted certification authorities","value":0}
+    ]
+  },
+  {
+    "name": "Cipher", "title": "Options controlling SSH encryption", "parent": 16,
+    "controls": [
+      {"id":43,"kind":"Static","style":0,"rect":[165,65,266,13],"text":"Encryption cipher &selection policy:","value":0},
+      {"id":44,"kind":"ListBox","style":192,"rect":[179,80,198,82],"text":"","value":0},
+      {"id":45,"kind":"Button","style":16384,"rect":[381,96,50,23],"text":"&Up","value":0},
+      {"id":46,"kind":"Button","style":16384,"rect":[381,124,50,23],"text":"&Down","value":0},
+      {"id":47,"kind":"Button","style":16387,"rect":[165,167,266,13],"text":"Enable legacy use of s&ingle-DES in SSH-2","value":0},
+      {"id":42,"kind":"Button","style":7,"rect":[155,46,287,141],"text":"Encryption options","value":0}
+    ]
+  },
+  {
+    "name": "Auth", "title": "Options controlling SSH authentication", "parent": 16,
+    "controls": [
+      {"id":43,"kind":"Button","style":16387,"rect":[165,52,266,13],"text":"&Display pre-authentication banner (SSH-2 only)","value":1},
+      {"id":44,"kind":"Button","style":16387,"rect":[165,70,266,13],"text":"&Bypass authentication entirely (SSH-2 only)","value":0},
+      {"id":45,"kind":"Button","style":16387,"rect":[165,88,266,13],"text":"Disco&nnect if authentication succeeds trivially","value":0},
+      {"id":42,"kind":"Button","style":7,"rect":[155,39,287,68],"text":"","value":0},
+      {"id":47,"kind":"Button","style":16387,"rect":[165,133,266,13],"text":"Attem&pt authentication using OpenSSH agent","value":0,"active":true},
+      {"id":48,"kind":"Button","style":16387,"rect":[165,151,266,13],"text":"Atte&mpt TIS or CryptoCard auth (SSH-1)","value":0},
+      {"id":49,"kind":"Button","style":16387,"rect":[165,169,266,13],"text":"Attempt \"keyboard-&interactive\" auth (SSH-2)","value":1},
+      {"id":46,"kind":"Button","style":7,"rect":[155,114,287,75],"text":"Authentication methods","value":0},
+      {"id":51,"kind":"Button","style":16387,"rect":[165,215,266,13],"text":"Allow agent &forwarding","value":0},
+      {"id":52,"kind":"Button","style":16387,"rect":[165,232,266,13],"text":"Allow attempted changes of username in SSH-2","value":0},
+      {"id":50,"kind":"Button","style":7,"rect":[155,195,287,57],"text":"Other authentication-related options","value":0}
+    ]
+  },
+  {
+    "name": "Credentials", "title": "Credentials to authenticate with", "parent": 20,
+    "controls": [
+      {"id":43,"kind":"Static","style":0,"rect":[165,65,266,13],"text":"Private &key file for authentication:","value":0},
+      {"id":44,"kind":"Edit","style":128,"rect":[165,81,198,20],"text":"","value":0,"active":true},
+      {"id":45,"kind":"Button","style":16384,"rect":[368,80,63,23],"text":"Browse...","value":0,"active":true},
+      {"id":46,"kind":"Static","style":0,"rect":[165,107,266,13],"text":"C&ertificate to use with the private key (optional):","value":0},
+      {"id":47,"kind":"Edit","style":128,"rect":[165,124,198,20],"text":"","value":0},
+      {"id":48,"kind":"Button","style":16384,"rect":[368,122,63,23],"text":"Browse...","value":0},
+      {"id":42,"kind":"Button","style":7,"rect":[155,46,287,106],"text":"Public-key authentication","value":0},
+      {"id":50,"kind":"Static","style":0,"rect":[165,177,266,13],"text":"Plugin command to run","value":0},
+      {"id":51,"kind":"Edit","style":128,"rect":[165,192,266,20],"text":"","value":0},
+      {"id":49,"kind":"Button","style":7,"rect":[155,158,287,60],"text":"Plugin to provide authentication responses","value":0}
+    ]
+  },
+  {
+    "name": "GSSAPI", "title": "Options controlling GSSAPI authentication", "parent": 20,
+    "controls": [
+      {"id":43,"kind":"Button","style":16387,"rect":[165,52,266,13],"text":"A&ttempt GSSAPI authentication (SSH-2 only)","value":1},
+      {"id":44,"kind":"Button","style":16387,"rect":[165,70,266,13],"text":"Attempt GSSAPI &key exchange (SSH-2 only)","value":1},
+      {"id":45,"kind":"Button","style":16387,"rect":[165,88,266,13],"text":"A&llow GSSAPI credential delegation","value":0},
+      {"id":46,"kind":"Static","style":0,"rect":[165,106,266,13],"text":"&Preference order for GSSAPI libraries:","value":0},
+      {"id":47,"kind":"ListBox","style":192,"rect":[179,120,198,43],"text":"","value":0},
+      {"id":48,"kind":"Button","style":16384,"rect":[381,120,50,23],"text":"&Up","value":0},
+      {"id":49,"kind":"Button","style":16384,"rect":[381,148,50,23],"text":"&Down","value":0},
+      {"id":50,"kind":"Static","style":0,"rect":[165,176,266,13],"text":"U&ser-supplied GSSAPI library path:","value":0},
+      {"id":51,"kind":"Edit","style":128,"rect":[165,192,198,20],"text":"","value":0},
+      {"id":52,"kind":"Button","style":16384,"rect":[368,190,63,23],"text":"Browse...","value":0},
+      {"id":42,"kind":"Button","style":7,"rect":[155,39,287,180],"text":"","value":0}
+    ]
+  },
+  {
+    "name": "TTY", "title": "Remote terminal settings", "parent": 16,
+    "controls": [
+      {"id":43,"kind":"Button","style":16387,"rect":[165,52,266,13],"text":"Don't allocate a &pseudo-terminal","value":0,"active":true},
+      {"id":42,"kind":"Button","style":7,"rect":[155,39,287,33],"text":"","value":0},
+      {"id":45,"kind":"Static","style":12,"rect":[165,98,266,13],"text":"Terminal modes to send:","value":0},
+      {"id":47,"kind":"ListBox","style":193,"rect":[165,115,266,108],"text":"","value":0},
+      {"id":48,"kind":"Static","style":12,"rect":[165,229,198,13],"text":"For selected mode, send:","value":0},
+      {"id":50,"kind":"Button","style":16393,"rect":[165,260,63,13],"text":"Auto","value":1},
+      {"id":51,"kind":"Button","style":16393,"rect":[233,260,63,13],"text":"Nothing","value":0},
+      {"id":52,"kind":"Button","style":16393,"rect":[300,260,59,13],"text":"This:","value":0},
+      {"id":54,"kind":"Edit","style":128,"rect":[368,257,63,20],"text":"","value":0},
+      {"id":55,"kind":"Button","style":16384,"rect":[368,229,63,23],"text":"&Set","value":0},
+      {"id":44,"kind":"Button","style":7,"rect":[155,78,287,205],"text":"Terminal modes","value":0}
+    ]
+  },
+  {
+    "name": "X11", "title": "Options controlling SSH X11 forwarding", "parent": 16,
+    "controls": [
+      {"id":43,"kind":"Button","style":16387,"rect":[165,65,266,13],"text":"&Enable X11 forwarding","value":0},
+      {"id":44,"kind":"Static","style":0,"rect":[165,86,131,13],"text":"&X display location","value":0},
+      {"id":45,"kind":"Edit","style":128,"rect":[300,83,131,20],"text":"","value":0},
+      {"id":46,"kind":"Static","style":0,"rect":[165,107,266,13],"text":"Remote X11 a&uthentication protocol","value":0},
+      {"id":47,"kind":"Button","style":16393,"rect":[165,122,131,13],"text":"MIT-Magic-Cookie-1","value":1},
+      {"id":48,"kind":"Button","style":16393,"rect":[300,122,126,13],"text":"XDM-Authorization-1","value":0},
+      {"id":49,"kind":"Static","style":0,"rect":[165,140,266,13],"text":"X au&thority file for local display","value":0},
+      {"id":50,"kind":"Edit","style":128,"rect":[165,156,198,20],"text":"","value":0},
+      {"id":51,"kind":"Button","style":16384,"rect":[368,154,63,23],"text":"Browse...","value":0},
+      {"id":42,"kind":"Button","style":7,"rect":[155,46,287,138],"text":"X11 forwarding","value":0}
+    ]
+  },
+  {
+    "name": "Tunnels", "title": "Options controlling SSH port forwarding", "parent": 16,
+    "controls": [
+      {"id":43,"kind":"Button","style":16387,"rect":[165,65,266,13],"text":"Local por&ts accept connections from other hosts","value":0},
+      {"id":44,"kind":"Button","style":16387,"rect":[165,83,266,13],"text":"Remote &ports do the same (SSH-2 only)","value":0},
+      {"id":45,"kind":"Static","style":12,"rect":[165,101,198,13],"text":"Forwarded ports:","value":0},
+      {"id":47,"kind":"ListBox","style":193,"rect":[165,128,266,43],"text":"","value":0},
+      {"id":48,"kind":"Button","style":16384,"rect":[368,101,63,23],"text":"&Remove","value":0},
+      {"id":49,"kind":"Static","style":12,"rect":[165,177,266,13],"text":"Add new forwarded port:","value":0},
+      {"id":50,"kind":"Static","style":0,"rect":[165,198,84,13],"text":"&Source port","value":0},
+      {"id":51,"kind":"Edit","style":128,"rect":[254,195,56,20],"text":"","value":0},
+      {"id":52,"kind":"Static","style":0,"rect":[165,226,84,13],"text":"Dest&ination","value":0},
+      {"id":53,"kind":"Edit","style":128,"rect":[254,223,177,20],"text":"","value":0},
+      {"id":55,"kind":"Button","style":16393,"rect":[165,247,86,13],"text":"&Local","value":1},
+      {"id":56,"kind":"Button","style":16393,"rect":[255,247,86,13],"text":"Re&mote","value":0},
+      {"id":57,"kind":"Button","style":16393,"rect":[345,247,81,13],"text":"D&ynamic","value":0},
+      {"id":59,"kind":"Button","style":16393,"rect":[165,265,86,13],"text":"A&uto","value":1},
+      {"id":60,"kind":"Button","style":16393,"rect":[255,265,86,13],"text":"IPv&4","value":0},
+      {"id":61,"kind":"Button","style":16393,"rect":[345,265,81,13],"text":"IPv&6","value":0},
+      {"id":62,"kind":"Button","style":16384,"rect":[368,195,63,23],"text":"A&dd","value":0},
+      {"id":42,"kind":"Button","style":7,"rect":[155,46,287,239],"text":"Port forwarding","value":0}
+    ]
+  },
+  {
+    "name": "Bugs", "title": "Workarounds for SSH server bugs", "parent": 16,
+    "controls": [
+      {"id":43,"kind":"Static","style":0,"rect":[165,68,212,13],"text":"Chokes on SSH-&2 ignore messages","value":0},
+      {"id":44,"kind":"ComboBox","style":515,"rect":[381,65,50,21],"text":"","value":0,"items":["Auto","Off","On"]},
+      {"id":45,"kind":"Static","style":0,"rect":[165,93,212,13],"text":"Handles SSH-2 &key re-exchange badly","value":0},
+      {"id":46,"kind":"ComboBox","style":515,"rect":[381,89,50,21],"text":"","value":0,"items":["Auto","Off","On"]},
+      {"id":47,"kind":"Static","style":0,"rect":[165,117,212,13],"text":"Chokes on rs-putty's SSH-2 'winad&j' requests","value":0},
+      {"id":48,"kind":"ComboBox","style":515,"rect":[381,114,50,21],"text":"","value":0,"items":["Auto","Off","On"]},
+      {"id":49,"kind":"Static","style":0,"rect":[165,141,212,13],"text":"Replies to re&quests on closed channels","value":0},
+      {"id":50,"kind":"ComboBox","style":515,"rect":[381,138,50,21],"text":"","value":0,"items":["Auto","Off","On"]},
+      {"id":51,"kind":"Static","style":0,"rect":[165,166,212,13],"text":"Ignores SSH-2 ma&ximum packet size","value":0},
+      {"id":52,"kind":"ComboBox","style":515,"rect":[381,163,50,21],"text":"","value":0,"items":["Auto","Off","On"]},
+      {"id":42,"kind":"Button","style":7,"rect":[155,46,287,143],"text":"Detection of known bugs in SSH servers","value":0},
+      {"id":54,"kind":"Static","style":0,"rect":[165,218,212,13],"text":"&Discards data sent before its greeting","value":0},
+      {"id":55,"kind":"ComboBox","style":515,"rect":[381,215,50,21],"text":"","value":0,"items":["Off","On"]},
+      {"id":56,"kind":"Static","style":0,"rect":[165,242,212,13],"text":"Chokes on &rs-putty's full KEXINIT","value":0},
+      {"id":57,"kind":"ComboBox","style":515,"rect":[381,239,50,21],"text":"","value":0,"items":["Off","On"]},
+      {"id":53,"kind":"Button","style":7,"rect":[155,195,287,70],"text":"Manually enabled workarounds","value":0}
+    ]
+  },
+  {
+    "name": "More bugs", "title": "Further workarounds for SSH server bugs", "parent": 16,
+    "controls": [
+      {"id":43,"kind":"Static","style":0,"rect":[165,68,212,13],"text":"O&ld RSA/SHA2 cert algorithm naming","value":0},
+      {"id":44,"kind":"ComboBox","style":515,"rect":[381,65,50,21],"text":"","value":0,"items":["Auto","Off","On"]},
+      {"id":45,"kind":"Static","style":0,"rect":[165,93,212,13],"text":"Requires &padding on SSH-2 RSA signatures","value":0},
+      {"id":46,"kind":"ComboBox","style":515,"rect":[381,89,50,21],"text":"","value":0,"items":["Auto","Off","On"]},
+      {"id":47,"kind":"Static","style":0,"rect":[165,117,212,13],"text":"Only supports pre-RFC4419 SSH-2 &DH GEX","value":0},
+      {"id":48,"kind":"ComboBox","style":515,"rect":[381,114,50,21],"text":"","value":0,"items":["Auto","Off","On"]},
+      {"id":49,"kind":"Static","style":0,"rect":[165,141,212,13],"text":"&Miscomputes SSH-2 HMAC keys","value":0},
+      {"id":50,"kind":"ComboBox","style":515,"rect":[381,138,50,21],"text":"","value":0,"items":["Auto","Off","On"]},
+      {"id":51,"kind":"Static","style":0,"rect":[165,166,212,13],"text":"Misuses the sessio&n ID in SSH-2 PK auth","value":0},
+      {"id":52,"kind":"ComboBox","style":515,"rect":[381,163,50,21],"text":"","value":0,"items":["Auto","Off","On"]},
+      {"id":53,"kind":"Static","style":0,"rect":[165,190,212,13],"text":"Miscomput&es SSH-2 encryption keys","value":0},
+      {"id":54,"kind":"ComboBox","style":515,"rect":[381,187,50,21],"text":"","value":0,"items":["Auto","Off","On"]},
+      {"id":55,"kind":"Static","style":0,"rect":[165,215,212,13],"text":"Chokes on SSH-1 &ignore messages","value":0},
+      {"id":56,"kind":"ComboBox","style":515,"rect":[381,211,50,21],"text":"","value":0,"items":["Auto","Off","On"]},
+      {"id":57,"kind":"Static","style":0,"rect":[165,239,212,13],"text":"Refu&ses all SSH-1 password camouflage","value":0},
+      {"id":58,"kind":"ComboBox","style":515,"rect":[381,236,50,21],"text":"","value":0,"items":["Auto","Off","On"]},
+      {"id":59,"kind":"Static","style":0,"rect":[165,263,212,13],"text":"Chokes on SSH-1 &RSA authentication","value":0},
+      {"id":60,"kind":"ComboBox","style":515,"rect":[381,260,50,21],"text":"","value":0,"items":["Auto","Off","On"]},
+      {"id":42,"kind":"Button","style":7,"rect":[155,46,287,241],"text":"Detection of known bugs in SSH servers","value":0}
+    ]
+  },
+  {
+    "name": "Serial", "title": "Options controlling local serial lines", "parent": 13,
+    "controls": [
+      {"id":43,"kind":"Static","style":0,"rect":[165,68,158,13],"text":"Seria&l line to connect to","value":0},
+      {"id":44,"kind":"Edit","style":128,"rect":[327,65,104,20],"text":"COM1","value":0,"active":true},
+      {"id":42,"kind":"Button","style":7,"rect":[155,46,287,46],"text":"Select a serial line","value":0},
+      {"id":46,"kind":"Static","style":0,"rect":[165,120,158,13],"text":"&Speed (baud)","value":0},
+      {"id":47,"kind":"Edit","style":128,"rect":[327,117,104,20],"text":"9600","value":0,"active":true},
+      {"id":48,"kind":"Static","style":0,"rect":[165,145,158,13],"text":"Data &bits","value":0},
+      {"id":49,"kind":"Edit","style":128,"rect":[327,141,104,20],"text":"8","value":0,"active":true},
+      {"id":50,"kind":"Static","style":0,"rect":[165,169,158,13],"text":"S&top bits","value":0},
+      {"id":51,"kind":"Edit","style":128,"rect":[327,166,104,20],"text":"1","value":0,"active":true},
+      {"id":52,"kind":"Static","style":0,"rect":[165,193,158,13],"text":"&Parity","value":0},
+      {"id":53,"kind":"ComboBox","style":515,"rect":[327,190,104,21],"text":"","value":0,"items":["None","Odd","Even"],"active":true},
+      {"id":54,"kind":"Static","style":0,"rect":[165,218,158,13],"text":"&Flow control","value":0},
+      {"id":55,"kind":"ComboBox","style":515,"rect":[327,215,104,21],"text":"","value":0,"items":["None","XON/XOFF","RTS/CTS"],"active":true},
+      {"id":45,"kind":"Button","style":7,"rect":[155,98,287,143],"text":"Configure the serial line","value":0}
+    ]
+  },
+  {
+    "name": "Telnet", "title": "Options controlling Telnet connections", "parent": 13,
+    "controls": [
+      {"id":43,"kind":"Static","style":0,"rect":[165,65,266,13],"text":"Handling of OLD_ENVIRON ambiguity:","value":0},
+      {"id":44,"kind":"Button","style":16393,"rect":[165,80,131,13],"text":"&BSD (commonplace)","value":1},
+      {"id":45,"kind":"Button","style":16393,"rect":[300,80,126,13],"text":"R&FC 1408 (unusual)","value":0},
+      {"id":46,"kind":"Static","style":0,"rect":[165,98,266,13],"text":"&Telnet negotiation mode:","value":0},
+      {"id":47,"kind":"Button","style":16393,"rect":[165,112,131,13],"text":"Passive","value":0},
+      {"id":48,"kind":"Button","style":16393,"rect":[300,112,126,13],"text":"Active","value":1},
+      {"id":49,"kind":"Button","style":16387,"rect":[165,130,266,13],"text":"&Keyboard sends Telnet special commands","value":0},
+      {"id":50,"kind":"Button","style":16387,"rect":[165,148,266,13],"text":"Return key sends Telnet New Line instead of ^&M","value":1,"active":true},
+      {"id":42,"kind":"Button","style":7,"rect":[155,46,287,122],"text":"Telnet protocol adjustments","value":0}
+    ]
+  },
+  {
+    "name": "Rlogin", "title": "Options controlling Rlogin connections", "parent": 13,
+    "controls": [
+      {"id":43,"kind":"Static","style":0,"rect":[165,68,131,13],"text":"&Local username:","value":0},
+      {"id":44,"kind":"Edit","style":128,"rect":[300,65,131,20],"text":"","value":0},
+      {"id":42,"kind":"Button","style":7,"rect":[155,46,287,46],"text":"Data to send to the server","value":0}
+    ]
+  },
+  {
+    "name": "SUPDUP", "title": "Options controlling SUPDUP connections", "parent": 13,
+    "controls": [
+      {"id":43,"kind":"Static","style":0,"rect":[165,55,77,13],"text":"&Location string","value":0},
+      {"id":44,"kind":"Edit","style":128,"rect":[246,52,185,20],"text":"The Internet","value":0},
+      {"id":45,"kind":"Static","style":0,"rect":[165,76,266,13],"text":"&Extended ASCII Character set:","value":0},
+      {"id":46,"kind":"Button","style":16393,"rect":[165,91,63,13],"text":"None","value":1},
+      {"id":47,"kind":"Button","style":16393,"rect":[233,91,63,13],"text":"ITS","value":0},
+      {"id":48,"kind":"Button","style":16393,"rect":[300,91,126,13],"text":"WAITS","value":0},
+      {"id":49,"kind":"Button","style":16387,"rect":[165,109,266,13],"text":"**&MORE** processing","value":0},
+      {"id":50,"kind":"Button","style":16387,"rect":[165,127,266,13],"text":"Terminal &scrolling","value":0},
+      {"id":42,"kind":"Button","style":7,"rect":[155,39,287,107],"text":"","value":0}
+    ]
+  }
+]
