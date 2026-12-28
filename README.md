@@ -1,17 +1,34 @@
+<div align="center">
+
+<img src="previews/icon.png" alt="rs-putty icon" width="128">
+
 # rs-putty
 
-<img src="previews/icon.png" alt="rs-putty icon" width="96">
+**A native Windows client for SSH, Telnet, raw TCP and serial, written in Rust.**<br>The compact window PuTTY users already know, with sessions in Windows Terminal.
 
-rs-putty is a native Windows client for SSH, Telnet, raw TCP and serial connections, written in Rust. It keeps the compact configuration window that PuTTY users already know, opens each session in Windows Terminal, and works directly with OpenSSH keys. Five companion tools cover remote commands, file transfer, key generation and the Windows SSH agent.
+[![Latest release](https://img.shields.io/github/v/release/N1xUser/rs-putty?label=release&color=E86A33)](https://github.com/N1xUser/rs-putty/releases/latest) [![Windows 10 and 11, x64](https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-111827)](#download) [![Written in Rust](https://img.shields.io/badge/written%20in-Rust-111827)](#build-and-test)
 
-The window uses Tauri 2 and Win32 controls, without WebView, Electron, JavaScript or HTML. The SSH client uses russh. Windows Terminal is installed separately.
+[**Download**](#download) &nbsp;·&nbsp; [Open a session](#open-a-session) &nbsp;·&nbsp; [Comparison with PuTTY](#screenshot-comparison) &nbsp;·&nbsp; [Function reference](#function-reference)
 
-Version 0.3.0, Windows x64. rs-putty is an independent program and is not affiliated with the PuTTY project. Its configuration layout is based on PuTTY 0.81, by Simon Tatham and contributors, whose licence is included in [LICENCE-PuTTY.txt](LICENCE-PuTTY.txt). The icon is original.
+<img src="previews/session.png" alt="rs-putty session panel" width="450">
 
-![rs-putty session panel](previews/session.png)
+</div>
+
+## Highlights
+
+- **Familiar layout.** The configuration window follows PuTTY 0.81, so there is nothing new to learn.
+- **Windows Terminal sessions.** Your fonts, colour schemes, shortcuts and scrollback apply to remote sessions.
+- **OpenSSH keys, used as they are.** The same key file works with `ssh`, Git and rs-putty, with no conversion.
+- **Careful defaults.** A changed host key blocks the connection, and passwords are never saved.
+- **Complete toolset.** Five companion programs cover remote commands, file transfer, key generation and the Windows SSH agent.
+- **Native controls.** Built with Tauri 2, Win32 and russh, without WebView, Electron, JavaScript or HTML.
+
+> [!NOTE]
+> rs-putty is an independent program and is not affiliated with the PuTTY project. Its configuration layout is based on PuTTY 0.81, by Simon Tatham and contributors, whose licence is included in [LICENCE-PuTTY.txt](LICENCE-PuTTY.txt). The icon is original.
 
 ## Contents
 
+- [Download](#download)
 - [Open a session](#open-a-session)
 - [Using the terminal](#using-the-terminal)
 - [Benefits](#benefits)
@@ -23,9 +40,17 @@ Version 0.3.0, Windows x64. rs-putty is an independent program and is not affili
 - [Function reference](#function-reference)
 - [Build and test](#build-and-test)
 
-## Open a session
+## Download
 
-Open `bin\rs-putty.exe`. If you received the ZIP file, extract everything into its own folder and open `rs-putty.exe`. Keep `rs-putty.exe` and `rs-plink.exe` together.
+You do not need to compile anything.
+
+1. Download the ZIP file from the [latest release](https://github.com/N1xUser/rs-putty/releases/latest).
+2. Extract everything into its own folder.
+3. Open `rs-putty.exe`. Keep it in the same folder as `rs-plink.exe`.
+
+It requires 64-bit Windows 10 or 11. Windows Terminal is installed separately. The executables are not digitally signed, so Windows may show a SmartScreen warning the first time. The release includes a SHA-256 file to check the download.
+
+## Open a session
 
 1. In **Session**, enter the host name or IP address. You can use `user@server`. The default SSH port is 22.
 2. To set the user separately, go to **Connection → Data → Auto-login username**. If it is empty, the console asks for the user when the session opens.
