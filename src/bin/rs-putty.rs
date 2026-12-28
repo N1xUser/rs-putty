@@ -1,8 +1,7 @@
 #![windows_subsystem = "windows"]
 #![allow(unsafe_op_in_unsafe_fn)]
 use anyhow::{Context, Result, ensure};
-use rs_putty::console;
-use rs_putty::{Profile, Protocol, config_dir};
+use rs_putty::{Profile, Protocol, config_dir, console, theme};
 use serde::Deserialize;
 use std::{
     cell::RefCell,
@@ -16,7 +15,7 @@ use windows_sys::Win32::{
         Controls::{Dialogs::*, *},
         HiDpi::GetDpiForWindow,
         Input::KeyboardAndMouse::*,
-        Shell::{DefSubclassProc, SetWindowSubclass},
+        Shell::{DefSubclassProc, SetWindowSubclass, ShellExecuteW},
         WindowsAndMessaging::*,
     },
 };
@@ -25,6 +24,8 @@ const TREE: usize = 1008;
 const OPEN: usize = 1009;
 const CANCEL: usize = 2;
 const ABOUT: usize = 1010;
+const LINK: usize = 1011;
+const REPO: &str = "https://github.com/N1xUser/rs-putty";
 const HOST: usize = 44;
 const PORT: usize = 46;
 const NAME: usize = 56;
@@ -32,6 +33,8 @@ const LIST: usize = 58;
 const DEFAULT: &str = "Default Settings";
 const SWITCH: u32 = WM_APP + 7;
 const FINISHED: u32 = WM_APP + 8;
+const THEME: u32 = WM_APP + 9;
+const SS_CENTER: u32 = 1;
 const SS_OWNERDRAW: u32 = 13;
 
 fn wide(s: &str) -> Vec<u16> {
@@ -164,7 +167,23 @@ impl Ui {
             0,
             [357, 382, 84, 23],
         )?;
-        ui.create(ABOUT, "Button", "&About", WS_TABSTOP, 0, [9, 382, 83, 23])?;
+        ui.create(ABOUT, "Button", "&About", WS_TABSTOP, 0, [9, 382, 75, 23])?;
+        ui.create(
+            1012,
+            "Static",
+            "Download only from:",
+            SS_CENTER,
+            0,
+            [87, 380, 180, 13],
+        )?;
+        ui.create(
+            LINK,
+            "Button",
+            REPO,
+            WS_TABSTOP | BS_OWNERDRAW as u32,
+            0,
+            [88, 393, 178, 15],
+        )?;
         ui.create(1007, "Static", "Cate&gory:", 0, 0, [5, 5, 142, 16])?;
         ui.tree = ui.create(
             TREE,
@@ -246,6 +265,9 @@ impl Ui {
                 .with_context(|| format!("Could not create {kind}"));
         }
         SendMessageW(ctl, WM_SETFONT, self.font as usize, 1);
+        if theme::dark() {
+            theme::style(ctl);
+        }
         if style & WS_TABSTOP != 0 {
             SetWindowSubclass(ctl, Some(child), 1, id);
         }
@@ -316,13 +338,17 @@ impl Ui {
             }
         }
         self.refresh();
+        self.redraw();
+        Ok(())
+    }
+    /// Paints the whole window at once.
+    unsafe fn redraw(&self) {
         RedrawWindow(
             self.h,
             null(),
             null_mut(),
-            RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN,
+            RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN | RDW_UPDATENOW,
         );
-        Ok(())
     }
     fn ctl(&self, id: usize) -> HWND {
         self.controls.get(&id).copied().unwrap_or(null_mut())
@@ -684,8 +710,20 @@ impl Ui {
                 PostMessageW(self.h, WM_CLOSE, 0, 0);
                 return Ok(());
             }
+            LINK if code == 0 => {
+                let opened = ShellExecuteW(
+                    self.h,
+                    wide("open").as_ptr(),
+                    wide(REPO).as_ptr(),
+                    null(),
+                    null(),
+                    SW_SHOWNORMAL,
+                );
+                ensure!(opened as usize > 32, "Could not open {REPO}");
+                return Ok(());
+            }
             ABOUT => {
-                MessageBoxW(self.h,wide("rs-putty 0.3.0\r\nIndependent SSH, Telnet, raw TCP and serial client for Windows, written in Rust.\r\n\r\nNot affiliated with the PuTTY project. The configuration layout is based on PuTTY 0.81.\r\nCopyright 1997–2024 Simon Tatham and contributors.\r\nSee LICENCE-PuTTY.txt.\r\n\r\nUnavailable options are disabled. Terminal appearance, copy and paste follow your Windows console profile.").as_ptr(),wide("About rs-putty").as_ptr(),MB_ICONINFORMATION);
+                MessageBoxW(self.h,wide("rs-putty 0.4.0\r\nIndependent SSH, Telnet, raw TCP and serial client for Windows, written in Rust.\r\n\r\nNot affiliated with the PuTTY project. The configuration layout is based on PuTTY 0.81.\r\nCopyright 1997–2024 Simon Tatham and contributors.\r\nSee LICENCE-PuTTY.txt.\r\n\r\nUnavailable options are disabled. Terminal appearance, copy and paste follow your Windows console profile.").as_ptr(),wide("About rs-putty").as_ptr(),MB_ICONINFORMATION);
                 return Ok(());
             }
             _ => {}
@@ -737,37 +775,6 @@ impl Ui {
     }
     unsafe fn event(&mut self, msg: u32, w: usize, l: isize) -> Option<isize> {
         match msg {
-            WM_DRAWITEM if w == 1041 && l != 0 => {
-                let item = &*(l as *const DRAWITEMSTRUCT);
-                let dc = item.hDC;
-                let mut r = item.rcItem;
-                FillRect(dc, &r, GetSysColorBrush(COLOR_BTNFACE));
-                FrameRect(dc, &r, GetSysColorBrush(COLOR_BTNHIGHLIGHT));
-                r.top += 1;
-                r.left += 1;
-                FrameRect(dc, &r, GetSysColorBrush(COLOR_BTNHIGHLIGHT));
-                OffsetRect(&mut r, -1, -1);
-                FrameRect(dc, &r, GetSysColorBrush(COLOR_BTNSHADOW));
-                let old = SelectObject(dc, self.font);
-                SetBkMode(dc, OPAQUE as i32);
-                SetBkColor(dc, GetSysColor(COLOR_BTNFACE));
-                SetTextColor(dc, GetSysColor(COLOR_BTNTEXT));
-                DrawTextW(
-                    dc,
-                    wide(&self.panels[self.page].title).as_ptr(),
-                    -1,
-                    &mut r,
-                    DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX,
-                );
-                SelectObject(dc, old);
-                return Some(1);
-            }
-            WM_ERASEBKGND => {
-                let mut r = RECT::default();
-                GetClientRect(self.h, &mut r);
-                FillRect(w as HDC, &r, GetSysColorBrush(COLOR_BTNFACE));
-                return Some(1);
-            }
             WM_NOTIFY if l != 0 => {
                 let info = &*(l as *const NMHDR);
                 if info.hwndFrom == self.tree
@@ -796,6 +803,20 @@ impl Ui {
             WM_COMMAND => {
                 if let Err(e) = self.action(w & 65535, w >> 16) {
                     error(self.h, &format!("{e:#}"))
+                }
+            }
+            WM_SETTINGCHANGE => {
+                PostMessageW(self.h, THEME, 0, 0);
+                return None;
+            }
+            THEME => {
+                if theme::update() {
+                    let mut c = GetWindow(self.h, GW_CHILD);
+                    while !c.is_null() {
+                        theme::style(c);
+                        c = GetWindow(c, GW_HWNDNEXT);
+                    }
+                    self.redraw();
                 }
             }
             FINISHED => {
@@ -849,12 +870,19 @@ unsafe extern "system" fn child(
             _ => {}
         }
     }
+    if msg == WM_SETCURSOR && id == LINK {
+        SetCursor(LoadCursorW(null_mut(), IDC_HAND));
+        return 1;
+    }
     if msg == WM_CHAR && matches!(w, 9 | 13 | 27) {
         return 0;
     }
     DefSubclassProc(h, msg, w, l)
 }
 unsafe extern "system" fn proc(h: HWND, msg: u32, w: usize, l: isize, _: usize, _: usize) -> isize {
+    if let Some(done) = theme::paint(h, msg, w, l) {
+        return done;
+    }
     UI.with(|ui| ui.try_borrow_mut().ok()?.as_mut()?.event(msg, w, l))
         .unwrap_or_else(|| DefSubclassProc(h, msg, w, l))
 }
@@ -868,10 +896,18 @@ fn main() {
                 .maximizable(false)
                 .minimizable(false)
                 .center()
+                .theme(theme::requested().map(|dark| {
+                    if dark {
+                        tauri::Theme::Dark
+                    } else {
+                        tauri::Theme::Light
+                    }
+                }))
                 .visible(false)
                 .build()?;
             unsafe {
                 let h = win.hwnd()?.0 as HWND;
+                theme::update();
                 let ui = Ui::new(h).map_err(std::io::Error::other)?;
                 let host = ui.ctl(HOST);
                 UI.with(|s| *s.borrow_mut() = Some(ui));

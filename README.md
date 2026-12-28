@@ -10,13 +10,22 @@
 
 [**Download**](#download) &nbsp;·&nbsp; [Open a session](#open-a-session) &nbsp;·&nbsp; [Comparison with PuTTY](#screenshot-comparison) &nbsp;·&nbsp; [Function reference](#function-reference)
 
-<img src="previews/session.png" alt="rs-putty session panel" width="450">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="previews/session-dark.png">
+  <img src="previews/session.png" alt="rs-putty session panel" width="450">
+</picture>
 
 </div>
 
-## Highlights
+**The only benefit over PuTTY is lower latency when using the terminal.**
+
+> [!WARNING]
+> Download rs-putty only from https://github.com/N1xUser/rs-putty. Copies from any other site may be infected or part of a scam.
+
+## At a glance
 
 - **Familiar layout.** The configuration window follows PuTTY 0.81, so there is nothing new to learn.
+- **Light and dark mode.** The configuration window follows the Windows setting.
 - **Windows Terminal sessions.** Your fonts, colour schemes, shortcuts and scrollback apply to remote sessions.
 - **OpenSSH keys, used as they are.** The same key file works with `ssh`, Git and rs-putty, with no conversion.
 - **Careful defaults.** A changed host key blocks the connection, and passwords are never saved.
@@ -31,18 +40,20 @@
 - [Download](#download)
 - [Open a session](#open-a-session)
 - [Using the terminal](#using-the-terminal)
-- [Benefits](#benefits)
+- [Benefit](#benefit)
+- [Differences from PuTTY](#differences-from-putty)
 - [Screenshot comparison](#screenshot-comparison)
 - [Measurements](#measurements)
 - [Features](#features)
 - [Configuration panels](#configuration-panels)
+- [Dark mode](#dark-mode)
 - [Limitations](#limitations)
 - [Function reference](#function-reference)
 - [Build and test](#build-and-test)
 
 ## Download
 
-You do not need to compile anything.
+You do not need to compile anything. The only official source is https://github.com/N1xUser/rs-putty, and the configuration window shows the same address next to the **About** button.
 
 1. Download the ZIP file from the [latest release](https://github.com/N1xUser/rs-putty/releases/latest).
 2. Extract everything into its own folder.
@@ -78,9 +89,15 @@ The client handles UTF-8 and UTF-16 even when a character arrives split between 
 
 **Close window on exit** can always close the console, keep it open, or close it only when the session ends without errors.
 
-## Benefits
+## Benefit
 
-| Area | PuTTY 0.81 | rs-putty 0.3.0 | What you gain |
+The only benefit of rs-putty over PuTTY is lower latency when using the terminal.
+
+## Differences from PuTTY
+
+These are differences in behaviour, not reasons to switch.
+
+| Area | PuTTY 0.81 | rs-putty 0.4.0 | Effect |
 | --- | --- | --- | --- |
 | Terminal | Its own terminal window | Windows Terminal | Your existing fonts, colour schemes, shortcuts and scrollback apply to remote sessions |
 | Private keys | PPK files; OpenSSH keys must be converted | OpenSSH files, used as they are | The same key file works with `ssh`, Git and rs-putty |
@@ -97,11 +114,11 @@ Rust also checks memory safety at compile time for most of the program. The exce
 
 ## Screenshot comparison
 
-PuTTY 0.81 is on the left and rs-putty 0.3.0 on the right. Both were captured on the same computer at 96 DPI, without the title bar. The names of saved PuTTY sessions were cleared from the list before the capture.
+PuTTY 0.81 is on the left and rs-putty on the right. The panels show version 0.4.0. The terminal and host key captures come from version 0.3.0, which behaves the same there. Both were captured on the same computer at 96 DPI, without the title bar. The names of saved PuTTY sessions were cleared from the list before the capture.
 
 ### Session
 
-| PuTTY 0.81 | rs-putty 0.3.0 |
+| PuTTY 0.81 | rs-putty |
 | --- | --- |
 | ![PuTTY session panel](previews/session-original.png) | ![rs-putty session panel](previews/session.png) |
 
@@ -117,7 +134,7 @@ PuTTY 0.81, 80 columns by 24 rows:
 
 ![PuTTY terminal](previews/terminal-original.png)
 
-rs-putty 0.3.0 in Windows Terminal, 120 columns by 30 rows:
+rs-putty in Windows Terminal, 120 columns by 30 rows:
 
 ![rs-putty terminal](previews/terminal.png)
 
@@ -125,7 +142,7 @@ Both show the 16 ANSI colours, the 256-colour palette and 24-bit colour. rs-putt
 
 ### First connection to a server
 
-| PuTTY 0.81 | rs-putty 0.3.0 |
+| PuTTY 0.81 | rs-putty |
 | --- | --- |
 | ![PuTTY host key prompt](previews/hostkey-original.png) | ![rs-putty host key prompt](previews/hostkey.png) |
 
@@ -133,7 +150,7 @@ Both show the same SHA-256 fingerprint. rs-putty asks one question, and **No** i
 
 ### SSH authentication
 
-| PuTTY 0.81 | rs-putty 0.3.0 |
+| PuTTY 0.81 | rs-putty |
 | --- | --- |
 | ![PuTTY authentication panel](previews/auth-original.png) | ![rs-putty authentication panel](previews/auth.png) |
 
@@ -141,19 +158,19 @@ rs-putty offers the Windows OpenSSH agent in place of Pageant. Options that are 
 
 ### Credentials
 
-| PuTTY 0.81 | rs-putty 0.3.0 |
+| PuTTY 0.81 | rs-putty |
 | --- | --- |
 | ![PuTTY credentials panel](previews/credentials-original.png) | ![rs-putty credentials panel](previews/credentials.png) |
 
 ### Logging
 
-| PuTTY 0.81 | rs-putty 0.3.0 |
+| PuTTY 0.81 | rs-putty |
 | --- | --- |
 | ![PuTTY logging panel](previews/logging-original.png) | ![rs-putty logging panel](previews/logging.png) |
 
 ### Serial
 
-| PuTTY 0.81 | rs-putty 0.3.0 |
+| PuTTY 0.81 | rs-putty |
 | --- | --- |
 | ![PuTTY serial panel](previews/serial-original.png) | ![rs-putty serial panel](previews/serial.png) |
 
@@ -161,7 +178,7 @@ The default flow control differs: XON/XOFF in PuTTY and None in rs-putty.
 
 ### Tunnels
 
-| PuTTY 0.81 | rs-putty 0.3.0 |
+| PuTTY 0.81 | rs-putty |
 | --- | --- |
 | ![PuTTY tunnels panel](previews/tunnels-original.png) | ![rs-putty tunnels panel](previews/tunnels.png) |
 
@@ -169,7 +186,7 @@ Port forwarding is not implemented in rs-putty, so the whole panel is greyed out
 
 ## Measurements
 
-Taken on one computer on 28 December 2026. They describe that computer and are not a general benchmark.
+Taken on one computer on 28 December 2026 with version 0.3.0. They describe that computer and are not a general benchmark.
 
 | Measurement | PuTTY 0.81 | rs-putty 0.3.0 |
 | --- | ---: | ---: |
@@ -236,6 +253,17 @@ The window has 32 panels. This table lists every option that works. All other op
 | Telnet | Return key sends Telnet New Line |
 
 These 17 panels have no working options yet: Features, Window, Translation, Selection, Copy, Colours, Proxy, Kex, Host keys, Cipher, GSSAPI, X11, Tunnels, Bugs, More bugs, Rlogin and SUPDUP. Fonts, colours, scrollback and the clipboard are configured in Windows Terminal.
+
+## Dark mode
+
+The configuration window uses the light or dark mode chosen in **Windows Settings → Personalisation → Colours**, and changes with it while it is open. To force one mode, start the program with an option:
+
+```powershell
+.\rs-putty.exe --dark
+.\rs-putty.exe --light
+```
+
+Dark mode needs Windows 10 version 1903 or later. When a Windows high-contrast theme is active, its colours are used instead. Message boxes, such as **About** and the security questions, and the dialogs of `rs-puttygen` and `rs-pageant` stay light. The colours of the terminal are set in Windows Terminal.
 
 ## Limitations
 
@@ -320,6 +348,23 @@ This section covers every function in the source. Names in parentheses after a h
 | `dialog` | Handles the events of the passphrase window |
 | `password` | Opens the passphrase window and returns the text in memory that is cleared after use |
 
+### Light and dark mode (`src/theme.rs`)
+
+| Function | What it does |
+| --- | --- |
+| `rgb` | Builds a Windows colour value |
+| `dark` | Tells whether dark mode is active |
+| `requested` | Reads the `--dark` and `--light` options |
+| `high_contrast`, `windows_build`, `windows_is_dark` | Read the high-contrast setting, the Windows build number and the Windows colour mode |
+| `uxtheme` | Finds a Windows theme function that has no public name |
+| `update` | Chooses the mode and reports whether it changed |
+| `set_theme`, `style` | Apply the mode to one control |
+| `class`, `button_kind`, `caption` | Read the type, button style and text of a control |
+| `fill`, `frame`, `text`, `hide_accel` | Draw backgrounds, borders and text, with or without the underlined shortcut letters |
+| `border`, `group`, `toggle` | Draw the borders of lists, the group boxes, and the check boxes, radio buttons and disabled buttons in dark mode |
+| `heading`, `link` | Draw the panel heading and the download link |
+| `paint` | Answers the painting messages of the window |
+
 ### Configuration window (`src/bin/rs-putty.rs`)
 
 | Function | What it does |
@@ -332,6 +377,7 @@ This section covers every function in the source. Names in parentheses after a h
 | `Ui::px` | Scales a measurement to the DPI of the window |
 | `Ui::create` | Creates one Windows control with the right font and keyboard handling |
 | `Ui::show_page` | Replaces the visible panel with another one described in `src/panels.json` |
+| `Ui::redraw` | Paints the whole window at once |
 | `Ui::ctl` | Finds a control in the current panel |
 | `Ui::get`, `Ui::set` | Read or change the text of a control |
 | `Ui::check`, `Ui::checked` | Change or read a check box or radio button |
@@ -347,10 +393,10 @@ This section covers every function in the source. Names in parentheses after a h
 | `Ui::store` | Saves or deletes a session after confirmation. It writes a temporary file first so that an interrupted save does not damage the original |
 | `Ui::open` | Checks the profile, warns about unencrypted protocols and starts the session |
 | `Ui::browse` | Chooses a private key or a log file |
-| `Ui::action` | Responds to buttons, session types and the session list |
-| `Ui::event` | Handles window messages: painting, panel changes, commands and the end of a launch |
-| `child` | Adds Tab, Enter and Escape handling to the controls |
-| `proc` | Passes window messages to `Ui::event` |
+| `Ui::action` | Responds to buttons, the download link, session types and the session list |
+| `Ui::event` | Handles window messages: panel changes, commands, changes of the Windows colour mode and the end of a launch |
+| `child` | Adds Tab, Enter and Escape handling to the controls, and the hand pointer to the link |
+| `proc` | Passes window messages to `theme::paint` and `Ui::event` |
 | `main` | Creates the window and starts the program |
 
 ### Entry points
@@ -386,6 +432,6 @@ cargo test --release --locked --lib
 cargo fmt --check
 ```
 
-The executables are written to `target\release`. Version 0.3.0 passes its ten unit tests, listed under [Tests](#tests).
+The executables are written to `target\release`. Version 0.4.0 passes its ten unit tests, listed under [Tests](#tests).
 
-All 32 panels were opened, and protocol selection, saving and loading were checked. The program was also checked against a local SSH server: password and OpenSSH key login, the host key prompt, a blocked changed key, multilingual text, copy and paste, the remote exit code, and a 4 MiB SFTP upload and download with identical content.
+All 32 panels were opened in light and dark mode. In version 0.3.0, protocol selection, saving and loading were checked. That version was also checked against a local SSH server: password and OpenSSH key login, the host key prompt, a blocked changed key, multilingual text, copy and paste, the remote exit code, and a 4 MiB SFTP upload and download with identical content.

@@ -1,6 +1,6 @@
 [package]
 name = "rs-putty"
-version = "0.3.0"
+version = "0.4.0"
 description = "Native Windows client for SSH, Telnet, raw TCP and serial connections, written in Rust"
 edition = "2024"
 default-run = "rs-putty"
@@ -21,7 +21,7 @@ rand = "0.10"
 rpassword = "7"
 zeroize = "1"
 ssh-key = { version = "0.7", features = ["encryption","ed25519"] }
-windows-sys = { version = "0.61", features = ["Win32_Foundation","Win32_Graphics_Gdi","Win32_UI_WindowsAndMessaging","Win32_UI_Controls","Win32_UI_Controls_Dialogs","Win32_UI_Shell","Win32_UI_Input_KeyboardAndMouse","Win32_UI_HiDpi","Win32_System_LibraryLoader","Win32_System_DataExchange","Win32_System_Memory","Win32_System_Console"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation","Win32_Graphics_Gdi","Win32_UI_WindowsAndMessaging","Win32_UI_Controls","Win32_UI_Controls_Dialogs","Win32_UI_Shell","Win32_UI_Input_KeyboardAndMouse","Win32_UI_HiDpi","Win32_UI_Accessibility","Win32_System_Registry","Win32_System_LibraryLoader","Win32_System_DataExchange","Win32_System_Memory","Win32_System_Console"] }
 
 [dev-dependencies]
 vt100 = "0.16"

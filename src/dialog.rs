@@ -9,7 +9,7 @@ use windows_sys::Win32::{
 };
 use zeroize::Zeroizing;
 
-fn w(s: &str) -> Vec<u16> {
+pub fn w(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(Some(0)).collect()
 }
 pub fn graphical() -> bool {

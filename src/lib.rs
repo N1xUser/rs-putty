@@ -15,6 +15,7 @@ use tokio::time::timeout;
 pub mod cli;
 pub mod console;
 mod dialog;
+pub mod theme;
 pub mod transport;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]

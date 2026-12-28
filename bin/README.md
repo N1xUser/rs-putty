@@ -1,6 +1,8 @@
-# rs-putty 0.3.0 for Windows x64
+# rs-putty 0.4.0 for Windows x64
 
 Native Windows client for SSH, Telnet, raw TCP and serial connections, written in Rust. It is an independent program and is not affiliated with the PuTTY project.
+
+Download rs-putty only from https://github.com/N1xUser/rs-putty. Copies from any other site may be infected or part of a scam.
 
 Open `bin\rs-putty.exe`. If you received the ZIP file, extract everything into its own folder and open `rs-putty.exe`. Keep `rs-putty.exe` and `rs-plink.exe` together.
 
@@ -13,6 +15,8 @@ Open `bin\rs-putty.exe`. If you received the ZIP file, extract everything into i
 5. Press **Open**. On the first SSH connection, compare the SHA-256 fingerprint with the one your administrator gave you. A key that differs from the saved one blocks the connection. The console asks for the password or passphrase without showing the characters.
 
 Profiles and server public keys are stored in `%LOCALAPPDATA%\rs-putty\sessions.json` and `%LOCALAPPDATA%\rs-putty\known_hosts`. A profile can include the path of a key and the remote command. Passwords and passphrases are never saved. The first run copies the data from the earlier folder, `%LOCALAPPDATA%\PuttyRust`, and leaves that folder untouched. If a server key has changed, verify the fingerprint through another channel before updating its entry.
+
+The configuration window follows the light or dark mode of Windows. Start `rs-putty.exe` with `--dark` or `--light` to force one.
 
 ## Terminal
 
