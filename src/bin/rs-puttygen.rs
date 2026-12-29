@@ -1,9 +1,16 @@
-#[tokio::main(flavor = "current_thread")]
-async fn main() {
-    match rs_putty::cli::main_for(env!("CARGO_BIN_NAME")).await {
+fn main() {
+    let args: Vec<String> = std::env::args_os()
+        .skip(1)
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
+    if rs_putty::keygen::wants_window(&args) {
+        rs_putty::keygen::gui(args.into_iter().next());
+        return;
+    }
+    match rs_putty::keygen::main(&args) {
         Ok(status) => std::process::exit(status),
         Err(err) => {
-            eprintln!("{err:#}");
+            eprintln!("rs-puttygen: {err:#}");
             std::process::exit(1);
         }
     }

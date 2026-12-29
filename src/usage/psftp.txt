@@ -1,0 +1,36 @@
+RS-Putty secure File Transfer (SFTP) client
+Usage: rs-psftp [options] [user@]host
+Options:
+  -V        print version information and exit
+  -b file   use specified batchfile
+  -bc       output batchfile commands
+  -be       don't stop batchfile processing if errors
+  -v        show verbose messages
+  -load sessname  Load settings from saved session
+  -l user   connect with specified username
+  -P port   connect to specified port
+  -pw passw  login with specified password (visible to other programs)
+  -pwfile file   login with password read from specified file
+  -4 -6     force use of IPv4 or IPv6
+  -C        enable compression
+  -i key    private key file for user authentication
+  -cert file
+            certificate file to use with the private key
+  -noagent  disable use of the agent (RS-Pageant)
+  -agent    enable use of the agent (RS-Pageant)
+  -no-trivial-auth
+            disconnect if SSH authentication succeeds trivially
+  -hostkey keyid
+            manually specify a host key (may be repeated)
+  -batch    disable all interactive prompts
+  -no-sanitise-stderr  don't strip control chars from standard error
+  -proxycmd command
+            use 'command' as local proxy
+  -preconnectcommand command
+            run 'command' before making network connection
+  -sshlog file
+  -sshrawlog file
+            log protocol details to a file
+  -logoverwrite
+  -logappend
+            control what happens when a log file already exists

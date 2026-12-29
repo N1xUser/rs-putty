@@ -1,30 +1,63 @@
-use anyhow::{Context, Result, bail, ensure};
-use russh::{
-    client,
-    keys::{
-        self, HashAlg, PrivateKeyWithHashAlg, PublicKeyOrCertificate, agent::client::AgentClient,
-    },
-};
-use serde::{Deserialize, Serialize};
+use anyhow::{Context, Result, ensure};
+use serde::{Deserialize, Deserializer, Serialize};
 use std::{
+    collections::BTreeMap,
     path::{Path, PathBuf},
-    sync::Arc,
-    time::Duration,
 };
-use tokio::time::timeout;
+pub mod agent;
+pub mod bidi;
+pub mod charset;
 pub mod cli;
+pub mod cmdline;
 pub mod console;
-mod dialog;
+pub mod dialog;
+mod files;
+mod gssapi;
+pub mod keygen;
+mod keys;
+pub mod ldisc;
+pub mod logging;
+pub mod net;
+mod pipe;
+mod plugin;
+mod render;
+mod share;
+pub mod ssh;
+pub mod terminal;
 pub mod theme;
 pub mod transport;
+pub mod window;
 
-#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+pub const DEFAULT_SESSION: &str = "Default Settings";
+
+/// Shows an error in a message box and ends the program.
+pub fn fail(title: &str, text: &str) -> ! {
+    dialog::notify(std::ptr::null_mut(), title, text, true);
+    std::process::exit(1)
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub enum Protocol {
     #[default]
     Ssh,
     Telnet,
     Raw,
     Serial,
+    Rlogin,
+    Supdup,
+}
+impl Protocol {
+    pub fn default_port(self) -> u32 {
+        match self {
+            Self::Ssh => 22,
+            Self::Telnet => 23,
+            Self::Rlogin => 513,
+            Self::Supdup => 95,
+            Self::Raw => 0,
+            Self::Serial => 9600,
+        }
+    }
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Profile {
@@ -37,68 +70,245 @@ pub struct Profile {
     pub agent: bool,
     #[serde(default)]
     pub options: Options,
+    /// Password given on the command line. It is never saved.
+    #[serde(skip)]
+    pub password: zeroize::Zeroizing<String>,
+    /// Destination of `-nc`: the session talks to this address instead of a shell.
+    #[serde(skip)]
+    pub connect_to: String,
 }
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(default)]
-pub struct Options {
-    pub system_user: bool,
-    pub terminal: String,
-    pub command: String,
-    pub no_pty: bool,
-    pub close: u8,
-    pub title: String,
-    pub keepalive: u64,
-    pub nodelay: bool,
-    pub wrap: bool,
-    pub crlf: bool,
-    pub lfcr: bool,
-    pub echo: u8,
-    pub bell: bool,
-    pub backspace: bool,
-    pub cursor: u8,
-    pub blink: bool,
-    pub data_bits: u8,
-    pub stop_bits: u8,
-    pub parity: u8,
-    pub flow: u8,
-    pub telnet_newline: bool,
-    pub log: bool,
-    pub logfile: String,
-    pub log_mode: u8,
-    pub header: bool,
-    pub flush: bool,
-}
-impl Default for Options {
-    fn default() -> Self {
-        Self {
-            system_user: false,
-            terminal: "xterm-256color".into(),
-            command: String::new(),
-            no_pty: false,
-            close: 2,
-            title: String::new(),
-            keepalive: 0,
-            nodelay: true,
-            wrap: true,
-            crlf: false,
-            lfcr: false,
-            echo: 0,
-            bell: true,
-            backspace: false,
-            cursor: 0,
-            blink: false,
-            data_bits: 8,
-            stop_bits: 1,
-            parity: 0,
-            flow: 0,
-            telnet_newline: true,
-            log: false,
-            logfile: "rs-putty.log".into(),
-            log_mode: 2,
-            header: true,
-            flush: true,
-        }
+
+/// Earlier versions stored a yes/no answer where there is now a list of choices.
+fn choice<'de, D: Deserializer<'de>>(d: D, yes: u8) -> Result<u8, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Either {
+        Old(bool),
+        New(u8),
     }
+    Ok(match Either::deserialize(d)? {
+        Either::Old(value) => value as u8 * yes,
+        Either::New(value) => value,
+    })
+}
+fn log_choice<'de, D: Deserializer<'de>>(d: D) -> Result<u8, D::Error> {
+    choice(d, 2)
+}
+/// Stop bits were a number before 1.5 became available.
+fn stop_choice<'de, D: Deserializer<'de>>(d: D) -> Result<String, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Either {
+        Old(u8),
+        New(String),
+    }
+    Ok(match Either::deserialize(d)? {
+        Either::Old(value) => value.to_string(),
+        Either::New(value) => value,
+    })
+}
+fn bell_choice<'de, D: Deserializer<'de>>(d: D) -> Result<u8, D::Error> {
+    choice(d, 1)
+}
+
+macro_rules! options {
+    ($($(#[$meta:meta])* $name:ident: $kind:ty = $value:expr,)*) => {
+        /// Every session option. The names are also the `key` values in `panels.json`.
+        #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+        #[serde(default)]
+        pub struct Options { $($(#[$meta])* pub $name: $kind,)* }
+        impl Default for Options {
+            fn default() -> Self { Self { $($name: $value,)* } }
+        }
+    };
+}
+options! {
+    // Session and logging
+    close: u8 = 2,
+    #[serde(deserialize_with = "log_choice")]
+    log: u8 = 0,
+    logfile: String = "rs-putty.log".into(),
+    log_mode: u8 = 2,
+    header: bool = true,
+    flush: bool = true,
+    // Terminal
+    wrap: bool = true,
+    origin: bool = false,
+    crlf: bool = false,
+    lfcr: bool = false,
+    erase_colour: bool = true,
+    blink_text: bool = false,
+    answerback: String = "rs-putty".into(),
+    echo: u8 = 0,
+    edit: u8 = 0,
+    printer: String = String::new(),
+    // Keyboard
+    backspace: bool = false,
+    home_end: u8 = 0,
+    fkeys: u8 = 0,
+    sharrow: u8 = 0,
+    app_cursor: u8 = 0,
+    keypad: u8 = 0,
+    compose: bool = false,
+    ctrl_alt: bool = true,
+    // Bell
+    #[serde(deserialize_with = "bell_choice")]
+    bell: u8 = 1,
+    bell_file: String = String::new(),
+    bell_taskbar: u8 = 0,
+    bell_overload: bool = true,
+    bell_count: u32 = 5,
+    bell_seconds: u32 = 2,
+    bell_silence: u32 = 5,
+    // Features
+    no_app_cursor: bool = false,
+    no_app_keypad: bool = false,
+    no_mouse: bool = false,
+    no_resize: bool = false,
+    no_alt_screen: bool = false,
+    no_title: bool = false,
+    title_query: u8 = 1,
+    no_clear_scrollback: bool = false,
+    no_backspace: bool = false,
+    no_charset: bool = false,
+    no_shaping: bool = false,
+    no_bidi: bool = false,
+    no_bracketed: bool = false,
+    // Window
+    cols: u16 = 80,
+    rows: u16 = 24,
+    resize: u8 = 0,
+    scrollback: u32 = 2000,
+    scrollbar: bool = true,
+    scrollbar_full: bool = false,
+    scroll_key: bool = false,
+    scroll_output: bool = true,
+    erase_scroll: bool = true,
+    cursor: u8 = 0,
+    blink: bool = false,
+    font: String = "Courier New".into(),
+    font_size: u32 = 10,
+    font_bold: bool = false,
+    font_variable: bool = false,
+    font_quality: u8 = 3,
+    hide_pointer: bool = false,
+    gap: u32 = 8,
+    /// How solid the background is, in percent.
+    opacity: u8 = 87,
+    /// What Windows puts behind the window: nothing, acrylic or mica.
+    backdrop: u8 = 0,
+    ligatures: bool = true,
+    /// Lines, blocks and similar shapes that the program draws itself.
+    own_shapes: bool = true,
+    /// Characters that form one symbol share its columns.
+    graphemes: bool = true,
+    /// Long lines are broken again when the width changes.
+    reflow: bool = true,
+    sunken: bool = false,
+    title: String = String::new(),
+    separate_titles: bool = false,
+    warn_close: bool = true,
+    alt_f4: bool = true,
+    alt_space: bool = false,
+    alt_only: bool = false,
+    on_top: bool = false,
+    alt_enter: bool = false,
+    windows_terminal: bool = false,
+    charset: String = "UTF-8".into(),
+    cjk_wide: bool = false,
+    caps_cyrillic: bool = false,
+    line_draw: u8 = 0,
+    copy_lqqqk: bool = false,
+    utf8_line_draw: bool = false,
+    // Selection and colours
+    mouse: u8 = 1,
+    shift_override: bool = true,
+    rect_select: u8 = 0,
+    auto_copy: bool = true,
+    mouse_paste: u8 = 2,
+    ins_paste: u8 = 2,
+    cv_paste: u8 = 2,
+    paste_controls: bool = false,
+    classes: Vec<u8> = terminal::default_classes(),
+    rtf: bool = false,
+    ansi_colours: bool = true,
+    colours_256: bool = true,
+    true_colour: bool = true,
+    bold: u8 = 1,
+    system_colours: bool = false,
+    palette: Vec<[u8; 3]> = terminal::PALETTE.to_vec(),
+    // Connection
+    keepalive: u64 = 0,
+    nodelay: bool = true,
+    tcp_keepalive: bool = false,
+    family: u8 = 0,
+    logical_host: String = String::new(),
+    pre_command: String = String::new(),
+    system_user: bool = false,
+    terminal: String = "xterm-256color".into(),
+    speeds: String = "38400,38400".into(),
+    env: Vec<(String, String)> = vec![],
+    // Proxy
+    proxy: u8 = 0,
+    proxy_host: String = "proxy".into(),
+    proxy_port: u16 = 80,
+    proxy_exclude: String = String::new(),
+    proxy_local: bool = false,
+    proxy_dns: u8 = 1,
+    proxy_user: String = String::new(),
+    proxy_password: String = String::new(),
+    proxy_command: String = "connect %host %port\\n".into(),
+    proxy_log: u8 = 0,
+    // SSH
+    command: String = String::new(),
+    no_shell: bool = false,
+    subsystem: bool = false,
+    compression: bool = false,
+    share: bool = false,
+    share_upstream: bool = true,
+    share_downstream: bool = true,
+    kex: Vec<String> = ssh::default_order(ssh::KEX),
+    rekey_minutes: u32 = 60,
+    rekey_data: String = "1G".into(),
+    host_key_order: Vec<String> = ssh::default_order(ssh::HOST_KEYS),
+    prefer_known: bool = true,
+    accept_keys: Vec<String> = vec![],
+    ciphers: Vec<String> = ssh::default_order(ssh::CIPHERS),
+    banner: bool = true,
+    no_auth: bool = false,
+    no_trivial: bool = false,
+    interactive: bool = true,
+    agent_forward: bool = false,
+    change_user: bool = false,
+    certificate: String = String::new(),
+    plugin: String = String::new(),
+    gssapi: bool = true,
+    gssapi_delegate: bool = false,
+    no_pty: bool = false,
+    modes: BTreeMap<String, String> = BTreeMap::new(),
+    x11: bool = false,
+    x11_display: String = String::new(),
+    x11_authority: String = String::new(),
+    local_any: bool = false,
+    remote_any: bool = false,
+    tunnels: Vec<String> = vec![],
+    wait_greeting: u8 = 0,
+    // Serial
+    data_bits: u8 = 8,
+    #[serde(deserialize_with = "stop_choice")]
+    stop_bits: String = "1".into(),
+    parity: u8 = 0,
+    flow: u8 = 0,
+    // Telnet, Rlogin and SUPDUP
+    rfc_environ: u8 = 0,
+    telnet_active: u8 = 1,
+    telnet_keys: bool = false,
+    telnet_newline: bool = true,
+    local_user: String = String::new(),
+    supdup_location: String = "The Internet".into(),
+    supdup_charset: u8 = 0,
+    supdup_more: bool = false,
+    supdup_scroll: bool = false,
 }
 impl Default for Profile {
     fn default() -> Self {
@@ -108,8 +318,10 @@ impl Default for Profile {
             user: std::env::var("USERNAME").unwrap_or_default(),
             key: String::new(),
             protocol: Protocol::Ssh,
-            agent: false,
+            agent: true,
             options: Options::default(),
+            password: Default::default(),
+            connect_to: String::new(),
         }
     }
 }
@@ -125,25 +337,52 @@ impl Profile {
             "Enter a host name or IP address without the user name or port."
         );
         if self.protocol == Protocol::Serial {
-            let name = self.host.to_ascii_uppercase();
-            ensure!(
-                name.strip_prefix("COM")
-                    .and_then(|s| s.parse::<u16>().ok())
-                    .is_some_and(|n| n > 0)
-                    && self.port > 0,
-                "Enter a COM port and its speed in baud."
-            );
+            ensure!(self.port > 0, "Enter a serial line and its speed in baud.");
         } else {
             ensure!(
                 (1..=65535).contains(&self.port),
                 "The port must be between 1 and 65535."
             );
         }
-        ensure!(
-            self.protocol != Protocol::Ssh || !self.user.trim().is_empty(),
-            "The SSH user name is missing."
-        );
         Ok(())
+    }
+    /// Splits `user@host` and removes the brackets around an IPv6 address.
+    pub fn split_host(&mut self) {
+        let host = self.host.trim().to_string();
+        let host = match host.rsplit_once('@') {
+            Some((user, rest)) if self.protocol != Protocol::Serial => {
+                self.user = user.into();
+                rest.to_string()
+            }
+            _ => host,
+        };
+        self.host = host
+            .strip_prefix('[')
+            .and_then(|h| h.strip_suffix(']'))
+            .unwrap_or(&host)
+            .to_string();
+    }
+    /// The name and port used to look up the host key.
+    pub fn logical(&self) -> (String, u16) {
+        let name = self.options.logical_host.trim();
+        if name.is_empty() {
+            return (self.host.to_ascii_lowercase(), self.port as u16);
+        }
+        if let Some((host, port)) = name.rsplit_once(':')
+            && !host.contains(':')
+            && let Ok(port) = port.parse()
+        {
+            return (host.to_ascii_lowercase(), port);
+        }
+        let name = name.trim_start_matches('[').trim_end_matches(']');
+        (name.to_ascii_lowercase(), 22)
+    }
+    pub fn window_title(&self) -> String {
+        if self.options.title.is_empty() {
+            format!("{} - RS-Putty", self.host)
+        } else {
+            self.options.title.clone()
+        }
     }
 }
 pub fn config_dir() -> Result<PathBuf> {
@@ -165,163 +404,101 @@ fn migrate(old: &Path, dir: &Path) -> Result<()> {
     }
     Ok(())
 }
-pub type Confirm = Box<dyn Fn(&str) -> bool + Send + Sync>;
-pub struct HostCheck {
-    host: String,
-    port: u16,
-    confirm: Confirm,
-    path: PathBuf,
+/// Replaces a file in one step, so an interrupted save keeps the original.
+pub fn write_file(path: &Path, data: &[u8]) -> Result<()> {
+    let tmp = path.with_extension(format!("{}.tmp", std::process::id()));
+    std::fs::write(&tmp, data)?;
+    std::fs::rename(tmp, path)?;
+    Ok(())
 }
-impl client::Handler for HostCheck {
-    type Error = anyhow::Error;
-    async fn check_server_key(&mut self, server: &PublicKeyOrCertificate) -> Result<bool> {
-        let PublicKeyOrCertificate::PublicKey { key, .. } = server else {
-            bail!("Host certificates are not supported")
-        };
-        let fingerprint = key.fingerprint(HashAlg::Sha256);
-        let id = format!("{}:{}", self.host, self.port);
-        let known = keys::known_hosts::known_host_keys_path(&self.host, self.port, &self.path)?;
-        if !known.is_empty() {
-            ensure!(
-                known.iter().any(|(_, k)| k.key_data() == key.key_data()),
-                "The host key for {id} has changed. Connection blocked. Fingerprint received: {fingerprint}"
-            );
-            return Ok(true);
-        }
-        ensure!(
-            (self.confirm)(&format!(
-                "New server {id}\n{}\n{fingerprint}\n\nCompare this fingerprint with the one your administrator gave you. Does it match, and do you want to save it?",
-                key.algorithm()
-            )),
-            "Host key rejected"
-        );
-        keys::known_hosts::learn_known_hosts_path(&self.host, self.port, key, &self.path)?;
-        Ok(true)
+pub type Sessions = BTreeMap<String, Profile>;
+pub fn blank_profile() -> Profile {
+    Profile {
+        user: String::new(),
+        ..Profile::default()
     }
 }
-pub const PIPE: &str = r"\\.\pipe\openssh-ssh-agent";
-pub type Session = client::Handle<HostCheck>;
-pub async fn connect(profile: &Profile, secret: &str, confirm: Confirm) -> Result<Session> {
-    connect_with(
-        profile,
-        || Ok(zeroize::Zeroizing::new(secret.to_string())),
-        confirm,
-    )
-    .await
-}
-pub async fn connect_with(
-    profile: &Profile,
-    password: impl FnOnce() -> Result<zeroize::Zeroizing<String>>,
-    confirm: Confirm,
-) -> Result<Session> {
-    profile.validate()?;
-    let port = profile.port as u16;
-    let host = profile.host.to_ascii_lowercase();
-    let path = config_dir()?.join("known_hosts");
-    if path.try_exists()? {
-        std::fs::File::open(&path)?;
-    }
-    let handler = HostCheck {
-        host: host.clone(),
-        port,
-        confirm,
-        path,
-    };
-    let config = client::Config {
-        keepalive_interval: (profile.options.keepalive > 0)
-            .then(|| Duration::from_secs(profile.options.keepalive.min(86400))),
-        ..Default::default()
-    };
-    let socket = timeout(
-        Duration::from_secs(15),
-        tokio::net::TcpStream::connect((host.as_str(), port)),
-    )
-    .await
-    .context("Connection timed out")??;
-    socket.set_nodelay(profile.options.nodelay)?;
-    let mut session = timeout(
-        Duration::from_secs(90),
-        client::connect_stream(Arc::new(config), socket, handler),
-    )
-    .await??;
-    let user = profile.user.as_str();
-    let ok = if profile.agent {
-        let mut agent = AgentClient::connect_named_pipe(PIPE)
-            .await
-            .context("Could not open the Windows OpenSSH agent")?;
-        let mut success = false;
-        let hash = session.best_supported_rsa_hash().await?.flatten();
-        for id in agent.request_identities().await? {
-            if session
-                .authenticate_publickey_with(user, id.public_key().into_owned(), hash, &mut agent)
-                .await?
-                .success()
-            {
-                success = true;
-                break;
-            }
-        }
-        success
-    } else if !profile.key.is_empty() {
-        let secret = password()?;
-        let key = keys::load_secret_key(
-            &profile.key,
-            (!secret.is_empty()).then_some(secret.as_str()),
-        )
-        .context("Could not open the OpenSSH private key")?;
-        let hash = session.best_supported_rsa_hash().await?.flatten();
-        session
-            .authenticate_publickey(user, PrivateKeyWithHashAlg::new(Arc::new(key), hash))
-            .await?
-            .success()
+pub fn load_sessions() -> Result<Sessions> {
+    let path = config_dir()?.join("sessions.json");
+    let mut list: Sessions = if path.try_exists()? {
+        serde_json::from_slice(&std::fs::read(&path)?)
+            .with_context(|| format!("Could not read {}", path.display()))?
     } else {
-        let secret = password()?;
-        session
-            .authenticate_password(user, secret.as_str())
-            .await?
-            .success()
+        Sessions::new()
     };
-    ensure!(ok, "The server rejected SSH authentication.");
-    Ok(session)
+    list.entry(DEFAULT_SESSION.into())
+        .or_insert_with(blank_profile);
+    Ok(list)
+}
+/// Saves every session. Proxy passwords are never written.
+pub fn save_sessions(list: &Sessions) -> Result<()> {
+    let mut list = list.clone();
+    for profile in list.values_mut() {
+        profile.options.proxy_password.clear();
+    }
+    write_file(
+        &config_dir()?.join("sessions.json"),
+        &serde_json::to_vec_pretty(&list)?,
+    )
+}
+pub(crate) fn wide(s: &str) -> Vec<u16> {
+    s.encode_utf16().chain(Some(0)).collect()
+}
+pub fn from_wide(s: &[u16]) -> String {
+    String::from_utf16_lossy(&s[..s.iter().position(|c| *c == 0).unwrap_or(s.len())])
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use russh::client::Handler;
     #[test]
     fn valid_profiles() {
         for host in ["localhost", "::1", "vm.example.com"] {
-            assert!(
-                Profile {
-                    host: host.into(),
-                    user: "a".into(),
-                    ..Profile::default()
-                }
-                .validate()
-                .is_ok()
-            );
+            let p = Profile {
+                host: host.into(),
+                ..Profile::default()
+            };
+            assert!(p.validate().is_ok());
         }
         for host in ["", "user@host", "x,y", "x\nnew", "*"] {
-            assert!(
-                Profile {
-                    host: host.into(),
-                    ..Profile::default()
-                }
-                .validate()
-                .is_err()
-            );
-        }
-        assert!(
-            Profile {
-                host: "COM12".into(),
-                port: 115200,
-                protocol: Protocol::Serial,
+            let p = Profile {
+                host: host.into(),
                 ..Profile::default()
-            }
-            .validate()
-            .is_ok()
-        );
+            };
+            assert!(p.validate().is_err());
+        }
+        let p = Profile {
+            host: "COM12".into(),
+            port: 115200,
+            protocol: Protocol::Serial,
+            ..Profile::default()
+        };
+        assert!(p.validate().is_ok());
+    }
+    #[test]
+    fn host_forms() {
+        let mut p = Profile {
+            host: "ana@[::1]".into(),
+            ..Profile::default()
+        };
+        p.split_host();
+        assert_eq!((p.user.as_str(), p.host.as_str()), ("ana", "::1"));
+        assert_eq!(p.logical(), ("::1".into(), 22));
+        p.options.logical_host = "Real.Host:2200".into();
+        assert_eq!(p.logical(), ("real.host".into(), 2200));
+    }
+    #[test]
+    fn sessions_from_version_0_4() -> Result<()> {
+        let p: Profile = serde_json::from_str(
+            r#"{"host":"h","port":22,"user":"u","key":"","protocol":"Ssh","agent":false,
+            "options":{"log":true,"bell":false,"stop_bits":2,"terminal":"vt100","echo":1}}"#,
+        )?;
+        assert_eq!((p.options.log, p.options.bell, p.options.echo), (2, 0, 1));
+        assert_eq!(p.options.stop_bits, "2");
+        assert_eq!(p.options.cols, 80);
+        let again: Profile = serde_json::from_slice(&serde_json::to_vec(&p)?)?;
+        assert_eq!(again.options, p.options);
+        Ok(())
     }
     #[test]
     fn previous_data_is_copied_once() -> Result<()> {
@@ -336,38 +513,6 @@ mod tests {
         migrate(&old, &new)?;
         assert_eq!(std::fs::read_to_string(new.join("sessions.json"))?, "first");
         std::fs::remove_dir_all(base)?;
-        Ok(())
-    }
-    #[tokio::test]
-    async fn trust_is_explicit_and_pinned() -> Result<()> {
-        let key = || -> Result<_> {
-            Ok(PublicKeyOrCertificate::PublicKey {
-                key: keys::PrivateKey::random(&mut rand::rng(), keys::Algorithm::Ed25519)?
-                    .public_key()
-                    .clone(),
-                hash_alg: None,
-            })
-        };
-        let path = std::env::temp_dir().join(format!(
-            "rs-putty-test-{}-{}",
-            std::process::id(),
-            rand::random::<u64>()
-        ));
-        let mut h = HostCheck {
-            host: "test.invalid".into(),
-            port: 2022,
-            confirm: Box::new(|_| false),
-            path: path.clone(),
-        };
-        let first = key()?;
-        assert!(h.check_server_key(&first).await.is_err());
-        assert!(!path.exists());
-        h.confirm = Box::new(|_| true);
-        assert!(h.check_server_key(&first).await?);
-        h.confirm = Box::new(|_| panic!());
-        assert!(h.check_server_key(&first).await?);
-        assert!(h.check_server_key(&key()?).await.is_err());
-        std::fs::remove_file(path)?;
         Ok(())
     }
 }

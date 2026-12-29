@@ -1,7 +1,7 @@
 [package]
 name = "rs-putty"
-version = "0.4.0"
-description = "Native Windows client for SSH, Telnet, raw TCP and serial connections, written in Rust"
+version = "0.5.0"
+description = "Native Windows client for SSH, Telnet, Rlogin, SUPDUP, raw TCP and serial connections, written in Rust"
 edition = "2024"
 default-run = "rs-putty"
 
@@ -10,18 +10,37 @@ tauri-build = { version = "2.8", default-features = false }
 
 [dependencies]
 anyhow = "1"
-russh = { version = "0.66.1", default-features = false, features = ["ring","cipher-aes-ctr","cipher-aes-gcm","key-rsa","key-encryption","key-ecdsa","kex-ecdh"] }
-russh-sftp = "4"
-tokio = { version = "1", features = ["rt","macros","sync","time","net","io-util","fs","io-std"] }
+russh = { version = "0.66.1", default-features = false, features = ["ring","flate2","cipher-aes-cbc","cipher-aes-ctr","cipher-aes-gcm","cipher-3des","key-rsa","key-dsa","key-encryption","key-ecdsa","key-mldsa","kex-dh","kex-ecdh","kex-mlkem","kex-mlkem-nistp","kex-sntrup","hash-sha1"] }
+russh-sftp = { version = "4", features = ["raw-string"] }
+tokio = { version = "1", features = ["rt","macros","sync","time","net","io-util","fs","io-std","process"] }
 tauri = { version = "2.13", default-features = false, features = ["wry","unstable","common-controls-v6","custom-protocol"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-serialport = { version = "4", default-features = false }
+socket2 = "0.6"
+log = "0.4"
 rand = "0.10"
 rpassword = "7"
 zeroize = "1"
-ssh-key = { version = "0.7", features = ["encryption","ed25519"] }
-windows-sys = { version = "0.61", features = ["Win32_Foundation","Win32_Graphics_Gdi","Win32_UI_WindowsAndMessaging","Win32_UI_Controls","Win32_UI_Controls_Dialogs","Win32_UI_Shell","Win32_UI_Input_KeyboardAndMouse","Win32_UI_HiDpi","Win32_UI_Accessibility","Win32_System_Registry","Win32_System_LibraryLoader","Win32_System_DataExchange","Win32_System_Memory","Win32_System_Console"] }
+signature = "3"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+ssh-key = { version = "0.7", features = ["encryption","ed25519","ppk"] }
+sha1 = "0.11"
+sha2 = "0.11"
+hmac = "0.13"
+md-5 = "0.11"
+aes = "0.9"
+cbc = "0.2"
+argon2 = "0.6"
+base64 = "0.23"
+unicode-width = "0.2"
+unicode-segmentation = "1"
+unicode-bidi = "0.3"
+unicode-normalization = "0.1"
+windows-sys = { version = "0.61", features = ["Win32_Foundation","Win32_Graphics_Gdi","Win32_Graphics_Dwm","Win32_Graphics_Printing","Win32_Globalization","Win32_Media_Audio","Win32_Devices_Communication","Win32_Storage_FileSystem","Win32_Security","Win32_Security_Authentication_Identity","Win32_Security_Authorization","Win32_Security_Credentials","Win32_Security_Cryptography","Win32_UI_WindowsAndMessaging","Win32_UI_Controls","Win32_UI_Controls_Dialogs","Win32_UI_Shell","Win32_UI_Input_KeyboardAndMouse","Win32_UI_Input_Ime","Win32_UI_HiDpi","Win32_UI_Accessibility","Win32_System_Registry","Win32_System_LibraryLoader","Win32_System_DataExchange","Win32_System_Memory","Win32_System_Ole","Win32_System_Pipes","Win32_System_IO","Win32_System_Threading","Win32_System_Diagnostics_Debug","Win32_System_WindowsProgramming","Win32_System_Console","Win32_System_SystemInformation"] }
+
+# The same version that Tauri uses, for the interfaces of Direct2D and DirectWrite
+windows = { version = "0.62", features = ["Win32_Foundation","Win32_Globalization","Win32_Graphics_Direct2D","Win32_Graphics_Direct2D_Common","Win32_Graphics_Direct3D","Win32_Graphics_Direct3D11","Win32_Graphics_DirectComposition","Win32_Graphics_DirectWrite","Win32_Graphics_Dxgi","Win32_Graphics_Dxgi_Common","Win32_Graphics_Gdi","Foundation_Numerics"] }
+windows-numerics = "0.3"
 
 [dev-dependencies]
 vt100 = "0.16"
@@ -31,3 +50,7 @@ opt-level = "s"
 strip = true
 panic = "abort"
 codegen-units = 8
+
+# Key generation and the terminal are too slow without optimisation
+[profile.dev.package."*"]
+opt-level = 2

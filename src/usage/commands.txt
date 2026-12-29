@@ -1,0 +1,131 @@
+@!|true|run a local command
+<command>
+  Runs a local command. For example, "!del myfile".
+@bye|true|finish your SFTP session
+
+  Terminates your SFTP session and quits the rs-psftp program.
+@cd|true|change your remote working directory
+ [ <new working directory> ]
+  Change the remote working directory for your SFTP session.
+  If a new working directory is not supplied, you will be
+  returned to your home directory.
+@chmod|true|change file permissions and modes
+ <modes> <filename-or-wildcard> [ <filename-or-wildcard>... ]
+  Change the file permissions on one or more remote files or
+  directories.
+  <modes> can be any octal Unix permission specifier.
+  Alternatively, <modes> can include the following modifiers:
+    u+r     make file readable by owning user
+    u+w     make file writable by owning user
+    u+x     make file executable by owning user
+    u-r     make file not readable by owning user
+    [also u-w, u-x]
+    g+r     make file readable by members of owning group
+    [also g+w, g+x, g-r, g-w, g-x]
+    o+r     make file readable by all other users
+    [also o+w, o+x, o-r, o-w, o-x]
+    a+r     make file readable by absolutely everybody
+    [also a+w, a+x, a-r, a-w, a-x]
+    u+s     enable the Unix set-user-ID bit
+    u-s     disable the Unix set-user-ID bit
+    g+s     enable the Unix set-group-ID bit
+    g-s     disable the Unix set-group-ID bit
+    +t      enable the Unix "sticky bit"
+  You can give more than one modifier for the same user ("g-rwx"), and
+  more than one user for the same modifier ("ug+w"). You can
+  use commas to separate different modifiers ("u+rwx,g+s").
+@close|true|finish your SFTP session but do not quit rs-psftp
+
+  Terminates your SFTP session, but does not quit the rs-psftp
+  program. You can then use "open" to start another SFTP
+  session, to the same server or to a different one.
+@del|true|delete files on the remote server
+ <filename-or-wildcard> [ <filename-or-wildcard>... ]
+  Delete a file or files from the server.
+@delete|false|del
+@dir|true|list remote files
+ [ <directory-name> ]/[ <wildcard> ]
+  List the contents of a specified directory on the server.
+  If <directory-name> is not given, the current working directory
+  is assumed.
+  If <wildcard> is given, it is treated as a set of files to
+  list; otherwise, all files are listed.
+@exit|true|bye
+@get|true|download a file from the server to your local machine
+ [ -r ] [ -- ] <filename> [ <local-filename> ]
+  Downloads a file on the server and stores it locally under
+  the same name, or under a different one if you supply the
+  argument <local-filename>.
+  If -r specified, recursively fetch a directory.
+@help|true|give help
+ [ <command> [ <command> ... ] ]
+  Give general help if no commands are specified.
+  If one or more commands are specified, give specific help on
+  those particular commands.
+@lcd|true|change local working directory
+ <local-directory-name>
+  Change the local working directory of the rs-psftp program (the
+  default location where the "get" command will save files).
+@lpwd|true|print local working directory
+
+  Print the local working directory of the rs-psftp program (the
+  default location where the "get" command will save files).
+@ls|true|dir
+@mget|true|download multiple files at once
+ [ -r ] [ -- ] <filename-or-wildcard> [ <filename-or-wildcard>... ]
+  Downloads many files from the server, storing each one under
+  the same name it has on the server side. You can use wildcards
+  such as "*.c" to specify lots of files at once.
+  If -r specified, recursively fetch files and directories.
+@mkdir|true|create directories on the remote server
+ <directory-name> [ <directory-name>... ]
+  Creates directories with the given names on the server.
+@mput|true|upload multiple files at once
+ [ -r ] [ -- ] <filename-or-wildcard> [ <filename-or-wildcard>... ]
+  Uploads many files to the server, storing each one under the
+  same name it has on the client side. You can use wildcards
+  such as "*.c" to specify lots of files at once.
+  If -r specified, recursively store files and directories.
+@mv|true|move or rename file(s) on the remote server
+ <source> [ <source>... ] <destination>
+  Moves or renames <source>(s) on the server to <destination>,
+  also on the server.
+  If <destination> specifies an existing directory, then <source>
+  may be a wildcard, and multiple <source>s may be given; all
+  source files are moved into <destination>.
+  Otherwise, <source> must specify a single file, which is moved
+  or renamed so that it is accessible under the name <destination>.
+@open|true|connect to a host
+ [<user>@]<hostname> [<port>]
+  Establishes an SFTP connection to a given host. Only usable
+  when you are not already connected to a server.
+@put|true|upload a file from your local machine to the server
+ [ -r ] [ -- ] <filename> [ <remote-filename> ]
+  Uploads a file to the server and stores it there under
+  the same name, or under a different one if you supply the
+  argument <remote-filename>.
+  If -r specified, recursively store a directory.
+@pwd|true|print your remote working directory
+
+  Print the current remote working directory for your SFTP session.
+@quit|true|bye
+@reget|true|continue downloading files
+ [ -r ] [ -- ] <filename> [ <local-filename> ]
+  Works exactly like the "get" command, but the local file
+  must already exist. The download will begin at the end of the
+  file. This is for resuming a download that was interrupted.
+  If -r specified, resume interrupted "get -r".
+@ren|true|mv
+@rename|false|mv
+@reput|true|continue uploading files
+ [ -r ] [ -- ] <filename> [ <remote-filename> ]
+  Works exactly like the "put" command, but the remote file
+  must already exist. The upload will begin at the end of the
+  file. This is for resuming an upload that was interrupted.
+  If -r specified, resume interrupted "put -r".
+@rm|true|del
+@rmdir|true|remove directories on the remote server
+ <directory-name> [ <directory-name>... ]
+  Removes the directory with the given name on the server.
+  The directory will not be removed unless it is empty.
+  Wildcards may be used to specify multiple directories.

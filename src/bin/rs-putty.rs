@@ -1,11 +1,19 @@
 #![windows_subsystem = "windows"]
 #![allow(unsafe_op_in_unsafe_fn)]
-use anyhow::{Context, Result, ensure};
-use rs_putty::{Profile, Protocol, config_dir, console, theme};
+use anyhow::{Context, Result, bail, ensure};
+use rs_putty::{
+    DEFAULT_SESSION as DEFAULT, Options, Profile, Protocol, Sessions, charset,
+    cmdline::{Cmdline, Tool},
+    config_dir, console, dialog, from_wide, load_sessions, save_sessions,
+    ssh::{self, Authority, Tunnel},
+    terminal, theme, window,
+};
 use serde::Deserialize;
+use serde_json::Value;
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     collections::BTreeMap,
+    io::Write,
     ptr::{null, null_mut},
 };
 use windows_sys::Win32::{
@@ -30,7 +38,6 @@ const HOST: usize = 44;
 const PORT: usize = 46;
 const NAME: usize = 56;
 const LIST: usize = 58;
-const DEFAULT: &str = "Default Settings";
 const SWITCH: u32 = WM_APP + 7;
 const FINISHED: u32 = WM_APP + 8;
 const THEME: u32 = WM_APP + 9;
@@ -45,21 +52,8 @@ unsafe fn read(h: HWND) -> String {
     let len = GetWindowTextW(h, buf.as_mut_ptr(), buf.len() as i32);
     String::from_utf16_lossy(&buf[..len as usize])
 }
-unsafe fn ask(h: HWND, s: &str) -> bool {
-    MessageBoxW(
-        h,
-        wide(s).as_ptr(),
-        wide("rs-putty Security Alert").as_ptr(),
-        MB_ICONWARNING | MB_YESNO | MB_DEFBUTTON2 | MB_SETFOREGROUND,
-    ) == IDYES
-}
-unsafe fn error(h: HWND, s: &str) {
-    MessageBoxW(
-        h,
-        wide(s).as_ptr(),
-        wide("rs-putty").as_ptr(),
-        MB_ICONERROR | MB_SETFOREGROUND,
-    );
+fn error(h: HWND, s: &str) {
+    dialog::notify(h, "RS-Putty", s, true);
 }
 #[derive(Deserialize)]
 struct Panel {
@@ -80,7 +74,34 @@ struct Widget {
     items: Vec<String>,
     #[serde(default)]
     active: bool,
+    /// Option behind the control. Those that start with `@` belong to the session.
+    #[serde(default)]
+    key: Option<String>,
+    /// Value of the option while this radio button is chosen.
+    #[serde(default)]
+    pick: u8,
 }
+impl Widget {
+    fn button(&self, kind: i32) -> bool {
+        self.kind == "Button" && self.style & 15 == kind as u32
+    }
+}
+/// Why the window is open.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Purpose {
+    Open,
+    /// Settings of a session that is running, or that ended in its window.
+    Change {
+        active: bool,
+    },
+}
+const NO_PRINTER: &str = "None (printing disabled)";
+const PROTOCOLS: [Protocol; 4] = [
+    Protocol::Telnet,
+    Protocol::Rlogin,
+    Protocol::Supdup,
+    Protocol::Raw,
+];
 struct Ui {
     h: HWND,
     tree: HWND,
@@ -91,8 +112,11 @@ struct Ui {
     items: Vec<HTREEITEM>,
     controls: BTreeMap<usize, HWND>,
     page: usize,
-    profiles: BTreeMap<String, Profile>,
+    profiles: Sessions,
     profile: Profile,
+    purpose: Purpose,
+    /// Session that was loaded last, which can be saved again without asking.
+    loaded: String,
     name: String,
     serial: String,
     baud: String,
@@ -101,21 +125,9 @@ struct Ui {
     active: bool,
 }
 thread_local! {static UI:RefCell<Option<Ui>>=const{RefCell::new(None)};}
-fn blank() -> Profile {
-    Profile {
-        user: String::new(),
-        ..Profile::default()
-    }
-}
 impl Ui {
-    unsafe fn new(h: HWND) -> Result<Self> {
-        let path = config_dir()?.join("sessions.json");
-        let mut profiles: BTreeMap<String, Profile> = if path.try_exists()? {
-            serde_json::from_slice(&std::fs::read(path)?)?
-        } else {
-            BTreeMap::new()
-        };
-        profiles.entry(DEFAULT.into()).or_insert_with(blank);
+    unsafe fn new(h: HWND, profile: Option<Profile>, purpose: Purpose) -> Result<Self> {
+        let profiles = load_sessions()?;
         let mut ui = Self {
             h,
             tree: null_mut(),
@@ -126,8 +138,10 @@ impl Ui {
             items: vec![],
             controls: BTreeMap::new(),
             page: 0,
-            profile: profiles[DEFAULT].clone(),
+            profile: profile.unwrap_or_else(|| profiles[DEFAULT].clone()),
             profiles,
+            purpose,
+            loaded: String::new(),
             name: String::new(),
             serial: "COM1".into(),
             baud: "9600".into(),
@@ -154,7 +168,11 @@ impl Ui {
         ui.create(
             OPEN,
             "Button",
-            "&Open",
+            if purpose == Purpose::Open {
+                "&Open"
+            } else {
+                "&Apply"
+            },
             WS_TABSTOP | BS_DEFPUSHBUTTON as u32,
             0,
             [270, 382, 83, 23],
@@ -201,6 +219,10 @@ impl Ui {
         ui.title = ui.create(1041, "Static", "", SS_OWNERDRAW, 0, [155, 21, 287, 20])?;
         SendMessageW(ui.tree, TVM_SETITEMHEIGHT, ui.px(16) as usize, 0);
         for (i, panel) in ui.panels.iter().enumerate() {
+            if ui.hidden(i) {
+                ui.items.push(0);
+                continue;
+            }
             let mut name = wide(&panel.name);
             let item = TVINSERTSTRUCTW {
                 hParent: panel.parent.map_or(TVI_ROOT, |n| ui.items[n]),
@@ -228,10 +250,39 @@ impl Ui {
             TVGN_FIRSTVISIBLE as usize,
             ui.items[0],
         );
-        ui.load(DEFAULT)?;
-        ui.name.clear();
+        ui.spread();
         ui.show_page(0)?;
         Ok(ui)
+    }
+    /// Panels without anything that can change at this moment.
+    fn hidden(&self, page: usize) -> bool {
+        let Purpose::Change { active } = self.purpose else {
+            return false;
+        };
+        match page {
+            16 => self.profile.protocol != Protocol::Ssh,
+            // Forwarded ports are the only SSH settings that apply to an open connection
+            17..=27 => self.profile.protocol != Protocol::Ssh || active && page != 25,
+            28 => self.profile.protocol != Protocol::Serial || active,
+            29 => self.profile.protocol != Protocol::Telnet || active,
+            30 => self.profile.protocol != Protocol::Rlogin || active,
+            31 => self.profile.protocol != Protocol::Supdup || active,
+            14 | 15 => active,
+            _ => false,
+        }
+    }
+    /// Controls that keep their value during a session.
+    fn locked(&self, page: usize, id: usize) -> bool {
+        let Purpose::Change { active } = self.purpose else {
+            return false;
+        };
+        match page {
+            0 => matches!(id, HOST | PORT | 49..=53 | 59 | 61),
+            13 => active && (id != 44 || self.profile.protocol == Protocol::Ssh),
+            16 => active,
+            28 => id == 44,
+            _ => false,
+        }
     }
     fn px(&self, x: i32) -> i32 {
         (x * self.dpi + 48) / 96
@@ -280,18 +331,21 @@ impl Ui {
         self.page = page;
         let panel = &self.panels[page];
         SetWindowTextW(self.title, wide(&panel.title).as_ptr());
-        let mut was_radio = false;
+        // Radio buttons with consecutive numbers exclude each other
+        let mut last_radio = 0;
         for widget in &panel.controls {
             let mut style = widget.style;
             let mut ex = 0;
             let mut r = widget.rect;
-            let radio = widget.kind == "Button" && style & 15 == BS_AUTORADIOBUTTON as u32;
-            let group = widget.kind == "Button" && style & 15 == BS_GROUPBOX as u32;
-            let disabled = !widget.active && widget.kind != "Static" && !group;
-            if !radio || !was_radio {
+            let radio = widget.button(BS_AUTORADIOBUTTON);
+            let group = widget.button(BS_GROUPBOX);
+            let disabled = (!widget.active || self.locked(page, widget.id))
+                && widget.kind != "Static"
+                && !group;
+            if !radio || last_radio + 1 != widget.id {
                 style |= WS_GROUP;
             }
-            was_radio = radio;
+            last_radio = if radio { widget.id } else { 0 };
             if !disabled && !group && widget.kind != "Static" {
                 style |= WS_TABSTOP;
             }
@@ -337,7 +391,7 @@ impl Ui {
                 }
             }
         }
-        self.refresh();
+        self.refresh()?;
         self.redraw();
         Ok(())
     }
@@ -355,6 +409,21 @@ impl Ui {
     }
     unsafe fn get(&self, id: usize) -> String {
         read(self.ctl(id)).trim().to_string()
+    }
+    unsafe fn send(&self, id: usize, msg: u32, w: usize, l: isize) -> isize {
+        SendMessageW(self.ctl(id), msg, w, l)
+    }
+    /// Fills a list box and keeps the selection where possible.
+    unsafe fn fill(&self, id: usize, lines: impl IntoIterator<Item = String>) {
+        let old = self.send(id, LB_GETCURSEL, 0, 0);
+        self.send(id, LB_RESETCONTENT, 0, 0);
+        for line in lines {
+            self.send(id, LB_ADDSTRING, 0, wide(&line).as_ptr() as isize);
+        }
+        self.send(id, LB_SETCURSEL, old as usize, 0);
+    }
+    unsafe fn chosen(&self, id: usize) -> Option<usize> {
+        usize::try_from(self.send(id, LB_GETCURSEL, 0, 0)).ok()
     }
     unsafe fn set(&self, id: usize, value: &str) {
         SetWindowTextW(self.ctl(id), wide(value).as_ptr());
@@ -401,11 +470,8 @@ impl Ui {
                 _ => 2,
             },
         );
-        if self.profile.protocol == Protocol::Raw {
-            self.select(53, 1)
-        }
-        if self.profile.protocol == Protocol::Telnet {
-            self.select(53, 0)
+        if let Some(i) = PROTOCOLS.iter().position(|p| *p == self.profile.protocol) {
+            self.select(53, i as u8);
         }
     }
     unsafe fn list(&self) {
@@ -420,64 +486,143 @@ impl Ui {
             SendMessageW(list, LB_ADDSTRING, 0, wide(name).as_ptr() as isize);
         }
     }
-    unsafe fn refresh(&self) {
-        let p = &self.profile;
-        let o = &p.options;
+    /// Current value of the option behind a control.
+    fn value(&self, options: &Value, key: &str) -> Value {
+        match key {
+            "@user" => self.profile.user.clone().into(),
+            "@key" => self.profile.key.clone().into(),
+            "@agent" => self.profile.agent.into(),
+            key => options[key].clone(),
+        }
+    }
+    unsafe fn refresh(&self) -> Result<()> {
+        let o = &self.profile.options;
+        let options = serde_json::to_value(o)?;
+        for widget in &self.panels[self.page].controls {
+            let Some(key) = &widget.key else {
+                continue;
+            };
+            let value = self.value(&options, key);
+            if widget.button(BS_AUTORADIOBUTTON) {
+                let now = value
+                    .as_u64()
+                    .unwrap_or(value.as_bool().unwrap_or(false) as u64);
+                self.check(widget.id, now == u64::from(widget.pick));
+            } else if widget.kind == "Button" {
+                self.check(widget.id, value.as_bool().unwrap_or(false));
+            } else if let Some(text) = value.as_str() {
+                self.set(widget.id, text);
+            } else if widget.kind == "ComboBox" {
+                self.select(widget.id, value.as_u64().unwrap_or(0) as u8);
+            } else {
+                self.set(widget.id, &value.to_string());
+            }
+        }
         match self.page {
             0 => {
                 self.destination();
                 self.set(NAME, &self.name);
                 self.list();
-                self.radio(64, 66, o.close);
-            }
-            1 => {
-                self.check(44, !o.log);
-                self.check(46, o.log);
-                self.set(50, &o.logfile);
-                self.radio(54, 56, o.log_mode);
-                self.check(57, o.flush);
-                self.check(58, o.header);
             }
             2 => {
-                self.check(43, o.wrap);
-                self.check(45, o.crlf);
-                self.check(46, o.lfcr);
-                self.radio(53, 55, o.echo);
+                for name in std::iter::once(NO_PRINTER.to_string()).chain(window::printers()) {
+                    self.send(62, CB_ADDSTRING, 0, wide(&name).as_ptr() as isize);
+                }
+                self.set(
+                    62,
+                    if o.printer.is_empty() {
+                        NO_PRINTER
+                    } else {
+                        &o.printer
+                    },
+                );
             }
-            3 => self.radio(44, 45, (!o.backspace) as u8),
-            4 => self.radio(44, 45, o.bell as u8),
-            7 => {
-                self.radio(44, 46, o.cursor);
-                self.check(47, o.blink);
+            7 => self.show_font(),
+            9 => {
+                self.send(44, CB_RESETCONTENT, 0, 0);
+                for name in charset::names() {
+                    self.send(44, CB_ADDSTRING, 0, wide(&name).as_ptr() as isize);
+                }
+                self.set(44, &o.charset);
             }
-            8 => self.set(44, &o.title),
-            13 => {
-                self.set(44, &o.keepalive.to_string());
-                self.check(46, o.nodelay);
+            11 => self.show_classes(),
+            14 => self.show_env(),
+            16 => self.check(49, true),
+            17..=19 => self.show_order(),
+            23 => {
+                let stops = [90];
+                self.send(47, LB_SETTABSTOPS, 1, stops.as_ptr() as isize);
+                self.show_modes();
+                self.check(50, true);
             }
-            14 => {
-                self.set(44, &p.user);
-                self.radio(46, 47, o.system_user as u8);
-                self.set(50, &o.terminal);
+            24 => self.check(47, true),
+            25 => {
+                self.show_tunnels();
+                self.check(55, true);
+                self.check(59, true);
             }
-            16 => self.set(44, &o.command),
-            20 => self.check(47, p.agent),
-            21 => self.set(44, &p.key),
-            23 => self.check(43, o.no_pty),
+            32 => {
+                for (name, _) in terminal::SCHEMES {
+                    self.send(55, CB_ADDSTRING, 0, wide(name).as_ptr() as isize);
+                }
+                let now = terminal::SCHEMES
+                    .iter()
+                    .position(|s| s.1[..] == o.palette[..]);
+                self.send(55, CB_SETCURSEL, now.unwrap_or(usize::MAX), 0);
+            }
             28 => {
                 self.set(44, &self.serial);
                 self.set(47, &self.baud);
-                self.set(49, &o.data_bits.to_string());
-                self.set(51, &o.stop_bits.to_string());
-                self.select(53, o.parity);
-                self.select(55, o.flow);
             }
-            29 => self.check(50, o.telnet_newline),
             _ => {}
         }
+        if self.page == 18 {
+            self.fill(51, o.accept_keys.iter().cloned());
+        }
+        Ok(())
     }
+    /// Copies the controls of this panel to the session.
     unsafe fn capture(&mut self) -> Result<()> {
-        let mut o = self.profile.options.clone();
+        let mut options = serde_json::to_value(&self.profile.options)?;
+        let (mut user, mut key_file, mut agent) = (None, None, None);
+        let widgets = &self.panels[self.page].controls;
+        for (i, widget) in widgets.iter().enumerate() {
+            let Some(key) = &widget.key else {
+                continue;
+            };
+            let new: Value = if widget.button(BS_AUTORADIOBUTTON) {
+                if !self.checked(widget.id) {
+                    continue;
+                }
+                match self.value(&options, key) {
+                    Value::Bool(_) => (widget.pick != 0).into(),
+                    _ => widget.pick.into(),
+                }
+            } else if widget.kind == "Button" {
+                self.checked(widget.id).into()
+            } else if self.value(&options, key).is_string() {
+                read(self.ctl(widget.id)).into()
+            } else if widget.kind == "ComboBox" {
+                self.choice(widget.id).into()
+            } else {
+                let label = widgets[..i].iter().rfind(|w| w.kind == "Static");
+                let label = label.map_or("", |w| &w.text).replace('&', "");
+                let text = self.get(widget.id);
+                let number: u32 = text
+                    .parse()
+                    .ok()
+                    .with_context(|| format!("\"{text}\" is not a valid number for:\n{label}"))?;
+                number.into()
+            };
+            match key.as_str() {
+                "@user" => user = new.as_str().map(|s| s.trim().to_string()),
+                "@key" => key_file = new.as_str().map(|s| s.trim().to_string()),
+                "@agent" => agent = new.as_bool(),
+                key => options[key] = new,
+            }
+        }
+        let mut o: Options =
+            serde_json::from_value(options).context("One of the numbers is too large")?;
         match self.page {
             0 => {
                 self.name = self.get(NAME);
@@ -488,87 +633,141 @@ impl Ui {
                     self.host = self.get(HOST);
                     self.port = self.get(PORT);
                 }
-                o.close = self.selected(64, 66);
-            }
-            1 => {
-                o.log = self.checked(46);
-                o.logfile = self.get(50);
-                o.log_mode = self.selected(54, 56);
-                o.flush = self.checked(57);
-                o.header = self.checked(58);
             }
             2 => {
-                o.wrap = self.checked(43);
-                o.crlf = self.checked(45);
-                o.lfcr = self.checked(46);
-                o.echo = self.selected(53, 55);
-            }
-            3 => o.backspace = self.checked(44),
-            4 => o.bell = self.checked(45),
-            7 => {
-                o.cursor = self.selected(44, 46);
-                o.blink = self.checked(47);
-            }
-            8 => o.title = self.get(44),
-            13 => {
-                o.keepalive = self
-                    .get(44)
-                    .parse()
-                    .context("Enter a keepalive interval between 0 and 86400 seconds.")?;
-                ensure!(o.keepalive <= 86400, "Keepalive interval too large");
-                o.nodelay = self.checked(46);
-            }
-            14 => {
-                self.profile.user = self.get(44);
-                o.system_user = self.checked(47);
-                o.terminal = self.get(50);
-            }
-            16 => o.command = self.get(44),
-            20 => {
-                self.profile.agent = self.checked(47);
-                if self.profile.agent {
-                    self.profile.key.clear();
+                o.printer = self.get(62);
+                if o.printer == NO_PRINTER {
+                    o.printer.clear();
                 }
             }
-            21 => {
-                self.profile.key = self.get(44);
-                if !self.profile.key.is_empty() {
-                    self.profile.agent = false;
-                }
-            }
-            23 => o.no_pty = self.checked(43),
+            6 => ensure!(
+                (1..=1000).contains(&o.cols) && (1..=1000).contains(&o.rows),
+                "The window needs between 1 and 1000 rows and columns."
+            ),
+            32 => ensure!(
+                (10..=100).contains(&o.opacity),
+                "Enter an opacity between 10 and 100."
+            ),
+            13 => ensure!(
+                o.keepalive <= 86400,
+                "Enter a keepalive interval between 0 and 86400 seconds."
+            ),
             28 => {
                 self.serial = self.get(44);
                 self.baud = self.get(47);
-                o.data_bits = self.get(49).parse().context("Data bits must be 5 to 8")?;
                 ensure!((5..=8).contains(&o.data_bits), "Data bits must be 5 to 8");
-                o.stop_bits = self.get(51).parse().context("Stop bits must be 1 or 2")?;
-                ensure!(matches!(o.stop_bits, 1 | 2), "Stop bits must be 1 or 2");
-                o.parity = self.choice(53);
-                o.flow = self.choice(55);
+                ensure!(
+                    matches!(o.stop_bits.trim(), "1" | "1.5" | "2"),
+                    "Stop bits must be 1, 1.5 or 2"
+                );
             }
-            29 => o.telnet_newline = self.checked(50),
             _ => {}
+        }
+        if let Some(user) = user {
+            self.profile.user = user;
+        }
+        if let Some(key) = key_file {
+            self.profile.key = key;
+        }
+        if let Some(agent) = agent {
+            self.profile.agent = agent;
         }
         self.profile.options = o;
         Ok(())
     }
+    unsafe fn show_font(&self) {
+        let o = &self.profile.options;
+        let bold = if o.font_bold { "Bold, " } else { "" };
+        self.set(
+            50,
+            &format!("Font: {}, {bold}{}-point", o.font, o.font_size),
+        );
+    }
+    unsafe fn show_classes(&self) {
+        let first = self.send(44, LB_GETTOPINDEX, 0, 0);
+        let class = |i: usize| self.profile.options.classes.get(i).copied().unwrap_or(0);
+        self.fill(
+            44,
+            (0..128usize).map(|i| {
+                let shown = if (33..127).contains(&i) {
+                    i as u8 as char
+                } else {
+                    ' '
+                };
+                format!("{i}\t(0x{i:02X})\t{shown}\t{}", class(i))
+            }),
+        );
+        self.send(44, LB_SETTOPINDEX, first as usize, 0);
+    }
+    unsafe fn show_modes(&self) {
+        self.fill(
+            47,
+            ssh::MODES.iter().map(|(name, _, _)| {
+                let saved = self
+                    .profile
+                    .options
+                    .modes
+                    .get(*name)
+                    .map_or("A", String::as_str);
+                let shown = match saved.split_at_checked(1) {
+                    Some(("V", value)) => value,
+                    Some(("N", _)) => "(don't send)",
+                    _ => "(auto)",
+                };
+                format!("{name}\t{shown}")
+            }),
+        );
+    }
+    /// The preference list of this panel and the text for each entry.
+    fn order(&mut self) -> (&mut Vec<String>, ssh::Names) {
+        let o = &mut self.profile.options;
+        match self.page {
+            17 => (&mut o.kex, ssh::KEX),
+            18 => (&mut o.host_key_order, ssh::HOST_KEYS),
+            _ => (&mut o.ciphers, ssh::CIPHERS),
+        }
+    }
+    unsafe fn show_order(&self) {
+        let o = &self.profile.options;
+        let (list, names) = match self.page {
+            17 => (&o.kex, ssh::KEX),
+            18 => (&o.host_key_order, ssh::HOST_KEYS),
+            _ => (&o.ciphers, ssh::CIPHERS),
+        };
+        self.fill(
+            44,
+            ssh::complete_order(list, names).into_iter().map(|id| {
+                let name = names.iter().find(|(n, _)| *n == id);
+                name.map_or(id.clone(), |(_, text)| text.to_string())
+            }),
+        );
+    }
+    /// Copies the destination of the session to the boxes of the first panel.
+    fn spread(&mut self) {
+        let port = match self.profile.port {
+            0 => String::new(),
+            port => port.to_string(),
+        };
+        if self.profile.protocol == Protocol::Serial {
+            self.serial = self.profile.host.clone();
+            self.baud = port;
+            self.host.clear();
+            self.port = "22".into();
+        } else {
+            self.host = self.profile.host.clone();
+            self.port = port;
+        }
+    }
     fn load(&mut self, name: &str) -> Result<()> {
+        self.profiles = load_sessions()?;
         self.profile = self
             .profiles
             .get(name)
             .context("Select a saved session.")?
             .clone();
         self.name = name.into();
-        if self.profile.protocol == Protocol::Serial {
-            self.serial = self.profile.host.clone();
-            self.baud = self.profile.port.to_string();
-            self.host.clear();
-            self.port = "22".into();
-        } else {
-            self.host = self.profile.host.clone();
-            self.port = self.profile.port.to_string();
-        }
+        self.loaded = name.into();
+        self.spread();
         Ok(())
     }
     unsafe fn selected_name(&self) -> Result<String> {
@@ -585,7 +784,8 @@ impl Ui {
             .cloned()
             .context("Select a saved session.")
     }
-    fn settings(&self) -> Result<Profile> {
+    /// The session as it is in the window. Saved ones may lack a host or a port.
+    fn settings(&self, complete: bool) -> Result<Profile> {
         let mut p = self.profile.clone();
         let (host, port) = if p.protocol == Protocol::Serial {
             (&self.serial, &self.baud)
@@ -593,9 +793,11 @@ impl Ui {
             (&self.host, &self.port)
         };
         p.host = host.clone();
-        p.port = port
-            .parse()
-            .context("Enter a valid port or serial speed.")?;
+        p.port = match port.parse() {
+            Ok(port) => port,
+            Err(_) if port.is_empty() && !complete => 0,
+            _ => bail!("Enter a valid port or serial speed."),
+        };
         Ok(p)
     }
     unsafe fn store(&mut self, delete: bool) -> Result<()> {
@@ -607,24 +809,30 @@ impl Ui {
         } else {
             self.name.clone()
         };
-        let mut profiles = self.profiles.clone();
+        // Another window may have saved sessions meanwhile
+        let mut profiles = load_sessions()?;
         if delete {
             ensure!(name != DEFAULT, "Default Settings cannot be deleted.");
-            if !ask(self.h, &format!("Delete saved session '{name}'?")) {
+            if !dialog::confirm(
+                self.h,
+                "RS-Putty",
+                &format!("Delete saved session '{name}'?"),
+            ) {
                 return Ok(());
             }
             profiles.remove(&name);
             self.name.clear();
         } else {
-            if profiles.contains_key(&name) && !ask(self.h, &format!("Replace '{name}'?")) {
+            let known = name == self.loaded || name == DEFAULT || !profiles.contains_key(&name);
+            if !known && !dialog::confirm(self.h, "RS-Putty", &format!("Replace '{name}'?")) {
                 return Ok(());
             }
-            profiles.insert(name.clone(), self.settings()?);
+            let mut p = self.settings(false)?;
+            p.password = Default::default();
+            profiles.insert(name.clone(), p);
+            self.loaded = name.clone();
         }
-        let dir = config_dir()?;
-        let tmp = dir.join(format!("sessions-{}.tmp", std::process::id()));
-        std::fs::write(&tmp, serde_json::to_vec_pretty(&profiles)?)?;
-        std::fs::rename(tmp, dir.join("sessions.json"))?;
+        save_sessions(&profiles)?;
         self.profiles = profiles;
         self.list();
         self.set(NAME, &self.name);
@@ -640,24 +848,14 @@ impl Ui {
     }
     unsafe fn open(&mut self) -> Result<()> {
         self.capture()?;
-        let mut p = self.settings()?;
-        if p.protocol == Protocol::Ssh {
-            if let Some((user, host)) = p.host.rsplit_once('@') {
-                p.user = user.to_owned();
-                p.host = host.to_owned();
-            }
-            if p.host.starts_with('[') && p.host.ends_with(']') {
-                p.host = p.host[1..p.host.len() - 1].to_owned();
-            }
-        }
-        let mut test = p.clone();
-        if test.user.is_empty() {
-            test.user = "prompt".into();
-        }
-        test.validate()?;
-        if matches!(p.protocol, Protocol::Raw | Protocol::Telnet)
-            && !ask(self.h, "This connection is unencrypted. Continue?")
-        {
+        let mut p = self.settings(true)?;
+        p.split_host();
+        p.validate()?;
+        if self.purpose != Purpose::Open {
+            let mut out = std::io::stdout().lock();
+            out.write_all(&window::pack(&p, &p.connect_to)?)?;
+            out.flush()?;
+            PostMessageW(self.h, WM_CLOSE, 0, 0);
             return Ok(());
         }
         let h = self.h as usize;
@@ -666,7 +864,12 @@ impl Ui {
         if let Err(e) = std::thread::Builder::new()
             .name("terminal".into())
             .spawn(move || {
-                let failed = if let Err(e) = console::launch(p) {
+                let opened = if p.options.windows_terminal {
+                    console::launch(&p, &p.connect_to)
+                } else {
+                    window::launch_window(&p, &p.connect_to)
+                };
+                let failed = if let Err(e) = opened {
                     error(null_mut(), &format!("{e:#}"));
                     true
                 } else {
@@ -681,23 +884,10 @@ impl Ui {
         }
         Ok(())
     }
-    unsafe fn browse(&self, save: bool) {
-        let mut buf = [0u16; 4096];
-        let mut dlg = OPENFILENAMEW {
-            lStructSize: std::mem::size_of::<OPENFILENAMEW>() as u32,
-            hwndOwner: self.h,
-            lpstrFile: buf.as_mut_ptr(),
-            nMaxFile: buf.len() as u32,
-            Flags: OFN_NOCHANGEDIR | OFN_PATHMUSTEXIST | if save { 0 } else { OFN_FILEMUSTEXIST },
-            ..Default::default()
-        };
-        let ok = if save {
-            GetSaveFileNameW(&mut dlg)
-        } else {
-            GetOpenFileNameW(&mut dlg)
-        };
-        if ok != 0 {
-            SetWindowTextW(self.ctl(if save { 50 } else { 44 }), buf.as_ptr());
+    /// Asks for a file and puts its name in an edit box.
+    unsafe fn browse(&self, edit: usize, save: bool, title: &str, filters: dialog::Filters) {
+        if let Some(name) = dialog::file(self.h, save, title, filters) {
+            self.set(edit, &name);
         }
     }
     unsafe fn action(&mut self, id: usize, code: usize) -> Result<()> {
@@ -723,7 +913,7 @@ impl Ui {
                 return Ok(());
             }
             ABOUT => {
-                MessageBoxW(self.h,wide("rs-putty 0.4.0\r\nIndependent SSH, Telnet, raw TCP and serial client for Windows, written in Rust.\r\n\r\nNot affiliated with the PuTTY project. The configuration layout is based on PuTTY 0.81.\r\nCopyright 1997–2024 Simon Tatham and contributors.\r\nSee LICENCE-PuTTY.txt.\r\n\r\nUnavailable options are disabled. Terminal appearance, copy and paste follow your Windows console profile.").as_ptr(),wide("About rs-putty").as_ptr(),MB_ICONINFORMATION);
+                window::about(self.h as isize);
                 return Ok(());
             }
             _ => {}
@@ -737,41 +927,317 @@ impl Ui {
                 let protocol = match id {
                     49 => Protocol::Ssh,
                     50 => Protocol::Serial,
-                    _ if self.choice(53) == 0 => Protocol::Telnet,
-                    _ => Protocol::Raw,
+                    _ => PROTOCOLS[self.choice(53).min(3) as usize],
                 };
                 if protocol != self.profile.protocol {
-                    if protocol == Protocol::Ssh {
-                        self.port = "22".into()
-                    }
-                    if protocol == Protocol::Telnet {
-                        self.port = "23".into()
-                    }
-                    if protocol == Protocol::Raw {
-                        self.port.clear();
+                    // Keep a port that the user chose
+                    let default = self.port.is_empty()
+                        || PROTOCOLS
+                            .iter()
+                            .chain(&[Protocol::Ssh])
+                            .any(|p| self.port == p.default_port().to_string());
+                    if protocol != Protocol::Serial && default {
+                        self.port = match protocol.default_port() {
+                            0 => String::new(),
+                            port => port.to_string(),
+                        };
                     }
                     self.profile.protocol = protocol;
                 }
                 self.destination();
             }
-            (0, LIST, 2) | (0, 59, 0) => {
+            (0, LIST, 2) | (0, 59, 0) if !self.locked(0, 59) => {
                 let name = self.selected_name()?;
                 self.load(&name)?;
                 self.destination();
                 self.radio(64, 66, self.profile.options.close);
                 self.set(NAME, &name);
-                if code == 2 && (!self.host.is_empty() || self.profile.protocol == Protocol::Serial)
+                if code == 2
+                    && name != DEFAULT
+                    && self.settings(true).is_ok_and(|p| !p.host.is_empty())
                 {
                     self.open()?;
                 }
             }
             (0, 60, 0) => self.store(false)?,
             (0, 61, 0) => self.store(true)?,
-            (1, 51, 0) => self.browse(true),
-            (21, 45, 0) => self.browse(false),
+            (1, 51, 0) => self.browse(
+                50,
+                true,
+                "Select session log file name",
+                &[("Log files", "*.log")],
+            ),
+            (4, 51, 0) => self.browse(
+                50,
+                false,
+                "Select bell sound file",
+                &[("Wave files", "*.wav")],
+            ),
+            (21, 45, 0) => self.browse(
+                44,
+                false,
+                "Select private key file",
+                &[("PuTTY private key files", "*.ppk")],
+            ),
+            (21, 48, 0) => self.browse(
+                47,
+                false,
+                "Select certificate file",
+                &[("Public key files", "*.pub")],
+            ),
+            (24, 51, 0) => self.browse(50, false, "Select X authority file", &[]),
+            _ => return self.edit(id, code),
+        }
+        Ok(())
+    }
+    /// Buttons and lists that work on one panel only.
+    unsafe fn edit(&mut self, id: usize, code: usize) -> Result<()> {
+        match (self.page, id, code) {
+            (7, 51, 0) => {
+                self.capture()?;
+                self.choose_font();
+                self.show_font();
+            }
+            (11, 47, 0) => {
+                let class: u8 = self
+                    .get(46)
+                    .parse()
+                    .ok()
+                    .context("Enter a class between 0 and 255.")?;
+                self.profile.options.classes.resize(256, 0);
+                for i in 0..128 {
+                    if self.send(44, LB_GETSEL, i, 0) > 0 {
+                        self.profile.options.classes[i] = class;
+                    }
+                }
+                self.show_classes();
+            }
+            (12, 55, 1) => {
+                if let Some(rgb) = self
+                    .chosen(55)
+                    .and_then(|i| self.profile.options.palette.get(i))
+                {
+                    for (id, value) in [58, 60, 62].into_iter().zip(rgb) {
+                        self.set(id, &value.to_string());
+                    }
+                }
+            }
+            (12, 58 | 60 | 62, 0x300) => {
+                if let Some(i) = self.chosen(55)
+                    && let [Ok(r), Ok(g), Ok(b)] = [58, 60, 62].map(|id| self.get(id).parse())
+                    && let Some(rgb) = self.profile.options.palette.get_mut(i)
+                {
+                    *rgb = [r, g, b];
+                }
+            }
+            (12, 63, 0) => {
+                let i = self.chosen(55).context("Select a colour from the list.")?;
+                let rgb = &mut self.profile.options.palette[i];
+                let mut custom = [0xffffff; 16];
+                let mut dlg = CHOOSECOLORW {
+                    lStructSize: size_of::<CHOOSECOLORW>() as u32,
+                    hwndOwner: self.h,
+                    rgbResult: u32::from_le_bytes([rgb[0], rgb[1], rgb[2], 0]),
+                    lpCustColors: custom.as_mut_ptr(),
+                    Flags: CC_FULLOPEN | CC_RGBINIT,
+                    ..Default::default()
+                };
+                if ChooseColorW(&mut dlg) != 0 {
+                    let [r, g, b, _] = dlg.rgbResult.to_le_bytes();
+                    *rgb = [r, g, b];
+                    for (id, value) in [(58, r), (60, g), (62, b)] {
+                        self.set(id, &value.to_string());
+                    }
+                }
+            }
+            (32, 56, 0) => {
+                let i = usize::try_from(self.send(55, CB_GETCURSEL, 0, 0))
+                    .ok()
+                    .context("Select a set of colours from the list.")?;
+                self.profile.options.palette = terminal::SCHEMES[i].1.to_vec();
+            }
+            (14, 58, 0) => {
+                let (name, value) = (self.get(55), read(self.ctl(57)));
+                ensure!(
+                    !name.is_empty() && !value.is_empty(),
+                    "Enter both the variable and its value."
+                );
+                let env = &mut self.profile.options.env;
+                env.retain(|(n, _)| *n != name);
+                env.push((name, value));
+                env.sort();
+                self.set(55, "");
+                self.set(57, "");
+                self.show_env();
+            }
+            (14, 59, 0) => {
+                let i = self
+                    .chosen(61)
+                    .context("Select a variable from the list.")?;
+                let (name, value) = self.profile.options.env.remove(i);
+                self.set(55, &name);
+                self.set(57, &value);
+                self.show_env();
+            }
+            (17..=19, 45 | 46, 0) => {
+                let i = self.chosen(44).context("Select an entry from the list.")?;
+                let (list, names) = self.order();
+                *list = ssh::complete_order(list, names);
+                let to = if id == 45 {
+                    i.checked_sub(1)
+                } else {
+                    Some(i + 1)
+                };
+                if let Some(to) = to.filter(|to| *to < list.len()) {
+                    list.swap(i, to);
+                    self.show_order();
+                    self.send(44, LB_SETCURSEL, to, 0);
+                }
+            }
+            (18, 52, 0) => {
+                let i = self
+                    .chosen(51)
+                    .context("Select a host key from the list.")?;
+                let key = self.profile.options.accept_keys.remove(i);
+                self.set(54, &key);
+                self.fill(51, self.profile.options.accept_keys.iter().cloned());
+            }
+            (18, 55, 0) => {
+                let key = self.get(54);
+                ensure!(
+                    ssh::valid_accept_entry(&key),
+                    "Host key is not in a valid format."
+                );
+                let list = &mut self.profile.options.accept_keys;
+                ensure!(
+                    !list.contains(&key),
+                    "The specified host key is already listed."
+                );
+                list.push(key);
+                self.set(54, "");
+                self.fill(51, self.profile.options.accept_keys.iter().cloned());
+            }
+            (18, 57, 0) => authorities(self.h),
+            (23, 47, 1) => {
+                let Some((name, _, _)) = self.chosen(47).and_then(|i| ssh::MODES.get(i)) else {
+                    return Ok(());
+                };
+                let saved = self
+                    .profile
+                    .options
+                    .modes
+                    .get(*name)
+                    .map_or("A", String::as_str);
+                let (kind, value) = saved.split_at_checked(1).unwrap_or(("A", ""));
+                self.radio(
+                    50,
+                    52,
+                    ["A", "N", "V"].iter().position(|k| *k == kind).unwrap_or(0) as u8,
+                );
+                self.set(54, if kind == "V" { value } else { "" });
+            }
+            (23, 55, 0) => {
+                let i = self
+                    .chosen(47)
+                    .context("Select a terminal mode from the list.")?;
+                let (name, _, character) = ssh::MODES[i];
+                let value = self.get(54);
+                let modes = &mut self.profile.options.modes;
+                match (50..=52)
+                    .position(|id| SendMessageW(self.controls[&id], BM_GETCHECK, 0, 0) == 1)
+                {
+                    Some(1) => {
+                        modes.insert(name.into(), "N".into());
+                    }
+                    Some(2) => {
+                        ensure!(
+                            ssh::mode_value(&value, character).is_some(),
+                            "\"{value}\" is not a valid value for {name}."
+                        );
+                        modes.insert(name.into(), format!("V{value}"));
+                    }
+                    _ => {
+                        modes.remove(name);
+                    }
+                }
+                self.show_modes();
+            }
+            (25, 48, 0) => {
+                let i = self
+                    .chosen(47)
+                    .context("Select a forwarded port from the list.")?;
+                let text = self.profile.options.tunnels.remove(i);
+                let family = match text.as_bytes().first() {
+                    Some(b'4') => 1,
+                    Some(b'6') => 2,
+                    _ => 0,
+                };
+                let rest = if family == 0 { &text[..] } else { &text[1..] };
+                let (source, target) = rest.split_once('=').unwrap_or((rest, ""));
+                self.radio(55, 57, "LRD".find(&source[..1]).unwrap_or(0) as u8);
+                self.radio(59, 61, family);
+                self.set(51, &source[1..]);
+                self.set(53, target);
+                self.show_tunnels();
+            }
+            (25, 62, 0) => {
+                let kind = ["L", "R", "D"][self.selected(55, 57) as usize];
+                let family = ["", "4", "6"][self.selected(59, 61) as usize];
+                let (source, target) = (self.get(51), self.get(53));
+                let target = if kind == "D" || target.is_empty() {
+                    String::new()
+                } else {
+                    format!("={target}")
+                };
+                let text = format!("{family}{kind}{source}{target}");
+                Tunnel::parse(&text)?;
+                let list = &mut self.profile.options.tunnels;
+                ensure!(!list.contains(&text), "Specified forwarding already exists");
+                list.push(text);
+                self.set(51, "");
+                self.set(53, "");
+                self.show_tunnels();
+            }
             _ => {}
         }
         Ok(())
+    }
+    unsafe fn show_env(&self) {
+        let env = &self.profile.options.env;
+        self.fill(61, env.iter().map(|(k, v)| format!("{k}\t{v}")));
+    }
+    unsafe fn show_tunnels(&self) {
+        let list = &self.profile.options.tunnels;
+        self.fill(47, list.iter().map(|t| t.replacen('=', "\t", 1)));
+    }
+    unsafe fn choose_font(&mut self) {
+        let o = &mut self.profile.options;
+        let mut font = LOGFONTW {
+            lfHeight: -((o.font_size as i32 * self.dpi + 36) / 72),
+            lfWeight: if o.font_bold { 700 } else { 400 },
+            lfCharSet: DEFAULT_CHARSET,
+            ..Default::default()
+        };
+        for (to, c) in font.lfFaceName[..31].iter_mut().zip(o.font.encode_utf16()) {
+            *to = c;
+        }
+        let fixed = if o.font_variable {
+            0
+        } else {
+            CF_FIXEDPITCHONLY
+        };
+        let mut dlg = CHOOSEFONTW {
+            lStructSize: size_of::<CHOOSEFONTW>() as u32,
+            hwndOwner: self.h,
+            lpLogFont: &mut font,
+            Flags: CF_FORCEFONTEXIST | CF_INITTOLOGFONTSTRUCT | CF_SCREENFONTS | fixed,
+            ..Default::default()
+        };
+        if ChooseFontW(&mut dlg) != 0 {
+            o.font = from_wide(&font.lfFaceName);
+            o.font_size = (dlg.iPointSize.max(10) / 10) as u32;
+            o.font_bold = font.lfWeight >= 600;
+        }
     }
     unsafe fn event(&mut self, msg: u32, w: usize, l: isize) -> Option<isize> {
         match msg {
@@ -832,6 +1298,43 @@ impl Ui {
         Some(0)
     }
 }
+unsafe fn class_name(h: HWND) -> String {
+    let mut name = [0u16; 32];
+    let n = GetClassNameW(h, name.as_mut_ptr(), 32);
+    String::from_utf16_lossy(&name[..n as usize])
+}
+/// Goes to the control whose text underlines this letter.
+unsafe fn shortcut(parent: HWND, key: char) -> bool {
+    let key = key.to_lowercase().next();
+    let mut c = GetWindow(parent, GW_CHILD);
+    while !c.is_null() {
+        let text = read(c).replace("&&", "");
+        let mark = text
+            .split_once('&')
+            .and_then(|(_, rest)| rest.chars().next());
+        if mark.and_then(|m| m.to_lowercase().next()) == key && mark.is_some() {
+            if class_name(c) == "Static" {
+                // The label belongs to the control after it
+                let mut to = GetWindow(c, GW_HWNDNEXT);
+                while !to.is_null() && GetWindowLongW(to, GWL_STYLE) as u32 & WS_TABSTOP == 0 {
+                    to = GetWindow(to, GW_HWNDNEXT);
+                }
+                if to.is_null() {
+                    return false;
+                }
+                SetFocus(to);
+                return true;
+            }
+            if IsWindowEnabled(c) != 0 && GetWindowLongW(c, GWL_STYLE) & 15 != BS_GROUPBOX {
+                SetFocus(c);
+                PostMessageW(c, BM_CLICK, 0, 0);
+                return true;
+            }
+        }
+        c = GetWindow(c, GW_HWNDNEXT);
+    }
+    false
+}
 unsafe extern "system" fn child(
     h: HWND,
     msg: u32,
@@ -854,10 +1357,24 @@ unsafe extern "system" fn child(
                 }
                 return 0;
             }
+            VK_UP | VK_LEFT | VK_DOWN | VK_RIGHT
+                if GetWindowLongW(h, GWL_STYLE) & 15 == BS_AUTORADIOBUTTON
+                    && class_name(h) == "Button" =>
+            {
+                let back = matches!(w as u16, VK_UP | VK_LEFT);
+                let next = GetNextDlgGroupItem(parent, h, back as i32);
+                if !next.is_null() && next != h {
+                    SetFocus(next);
+                    SendMessageW(next, BM_CLICK, 0, 0);
+                }
+                return 0;
+            }
+            VK_F1 => {
+                window::help(parent as isize);
+                return 0;
+            }
             VK_RETURN => {
-                let mut cls = [0u16; 24];
-                let n = GetClassNameW(h, cls.as_mut_ptr(), 24);
-                let class = String::from_utf16_lossy(&cls[..n as usize]);
+                let class = class_name(h);
                 if class == "Button" {
                     SendMessageW(h, BM_CLICK, 0, 0);
                 } else if id == 1058 && class == "ListBox" {
@@ -874,6 +1391,12 @@ unsafe extern "system" fn child(
         SetCursor(LoadCursorW(null_mut(), IDC_HAND));
         return 1;
     }
+    if msg == WM_SYSCHAR
+        && let Some(key) = char::from_u32(w as u32).filter(|c| c.is_alphanumeric())
+        && shortcut(GetParent(h), key)
+    {
+        return 0;
+    }
     if msg == WM_CHAR && matches!(w, 9 | 13 | 27) {
         return 0;
     }
@@ -886,11 +1409,250 @@ unsafe extern "system" fn proc(h: HWND, msg: u32, w: usize, l: isize, _: usize, 
     UI.with(|ui| ui.try_borrow_mut().ok()?.as_mut()?.event(msg, w, l))
         .unwrap_or_else(|| DefSubclassProc(h, msg, w, l))
 }
+/// The box with the certification authorities that can vouch for host keys.
+struct Authorities {
+    list: RefCell<Vec<Authority>>,
+    failed: Cell<bool>,
+}
+impl Authorities {
+    const LIST: i32 = 101;
+    const NAME: i32 = 105;
+    const KEY: i32 = 106;
+    const HOSTS: i32 = 108;
+    fn fill(&self, h: HWND) {
+        dialog::send(h, Self::LIST, LB_RESETCONTENT, 0, 0);
+        for a in self.list.borrow().iter() {
+            dialog::add(h, Self::LIST, LB_ADDSTRING, &a.name);
+        }
+    }
+    fn chosen(&self, h: HWND) -> Result<usize> {
+        usize::try_from(dialog::send(h, Self::LIST, LB_GETCURSEL, 0, 0))
+            .ok()
+            .context("Select a certification authority from the list.")
+    }
+    fn act(&self, h: HWND, id: i32) -> Result<()> {
+        match id {
+            102 => {
+                let i = self.chosen(h)?;
+                let a = self.list.borrow()[i].clone();
+                dialog::set(h, Self::NAME, &a.name);
+                dialog::set(h, Self::KEY, &a.key);
+                dialog::set(h, Self::HOSTS, &a.hosts);
+            }
+            103 => {
+                let a = Authority {
+                    name: dialog::get(h, Self::NAME).trim().into(),
+                    key: dialog::get(h, Self::KEY).trim().into(),
+                    hosts: dialog::get(h, Self::HOSTS).trim().into(),
+                };
+                ensure!(
+                    !a.name.is_empty(),
+                    "Enter a name for this certification authority."
+                );
+                russh::keys::PublicKey::from_openssh(&a.key)
+                    .context("The public key of the authority is not valid.")?;
+                ensure!(
+                    !a.hosts.is_empty(),
+                    "Enter at least one host that this authority may certify."
+                );
+                ssh::host_matches(&a.hosts, "example.com", 22)
+                    .context("The expression with the valid hosts is not correct.")?;
+                let mut list = self.list.borrow().clone();
+                list.retain(|old| old.name != a.name);
+                list.push(a);
+                list.sort_by(|a, b| a.name.cmp(&b.name));
+                ssh::save_authorities(&list)?;
+                *self.list.borrow_mut() = list;
+                self.fill(h);
+            }
+            104 => {
+                let i = self.chosen(h)?;
+                let mut list = self.list.borrow().clone();
+                list.remove(i);
+                ssh::save_authorities(&list)?;
+                *self.list.borrow_mut() = list;
+                self.fill(h);
+            }
+            107 => {
+                let filters = &[("Public key files", "*.pub")];
+                if let Some(path) =
+                    dialog::file(h, false, "Select public key file of the authority", filters)
+                {
+                    let text = std::fs::read_to_string(&path)
+                        .with_context(|| format!("Could not read {path}"))?;
+                    dialog::set(h, Self::KEY, text.trim());
+                }
+            }
+            _ => dialog::close(h, 0),
+        }
+        Ok(())
+    }
+}
+impl dialog::Handler for Authorities {
+    fn init(&self, h: HWND) {
+        self.fill(h);
+        if self.failed.get() {
+            error(
+                h,
+                "The list of certification authorities could not be read.",
+            );
+        }
+    }
+    fn command(&self, h: HWND, id: i32, code: u32) {
+        let id = if id == Self::LIST && code == LBN_DBLCLK {
+            102
+        } else {
+            id
+        };
+        if (matches!(id, 102..=104 | 107) || id <= IDCANCEL)
+            && (code == 0 || id == 102)
+            && let Err(e) = self.act(h, id)
+        {
+            error(h, &format!("{e:#}"));
+        }
+    }
+}
+fn authorities(owner: HWND) {
+    use dialog::{button, edit, group, item, label};
+    let read = ssh::load_authorities();
+    let handler = Authorities {
+        failed: Cell::new(read.is_err()),
+        list: RefCell::new(read.unwrap_or_default()),
+    };
+    let list = WS_BORDER | WS_TABSTOP | WS_VSCROLL | (LBS_NOTIFY | LBS_NOINTEGRALHEIGHT) as u32;
+    dialog::run(
+        owner,
+        dialog::Form {
+            title: "RS-Putty trusted host certification authorities",
+            size: [280, 212],
+            items: vec![
+                group(
+                    "Load, save or delete a certification authority record",
+                    [6, 4, 268, 104],
+                ),
+                label(
+                    "&Name for this CA (shown in the log):",
+                    -1,
+                    [12, 16, 200, 9],
+                ),
+                edit("", Authorities::NAME, [12, 26, 196, 13], 0),
+                item("LISTBOX", "", Authorities::LIST, [12, 43, 196, 59], list),
+                button("&Load", 102, [214, 43, 54, 14]),
+                button("&Save", 103, [214, 60, 54, 14]),
+                button("&Delete", 104, [214, 77, 54, 14]),
+                group("Details of this authority", [6, 112, 268, 72]),
+                label(
+                    "&Public key of certification authority:",
+                    -1,
+                    [12, 123, 200, 9],
+                ),
+                edit("", Authorities::KEY, [12, 133, 196, 13], 0),
+                button("Read &file...", 107, [214, 132, 54, 14]),
+                label(
+                    "&Valid hosts this key is trusted to certify:",
+                    -1,
+                    [12, 152, 200, 9],
+                ),
+                edit("", Authorities::HOSTS, [12, 162, 196, 13], 0),
+                button("Done", IDOK, [220, 192, 54, 14]),
+            ],
+        },
+        &handler,
+    );
+}
+
+const USAGE: &str = "rs-putty [options] [user@]host [port]\nrs-putty -load \"saved session\"\n\n\
+    -ssh -telnet -rlogin -supdup -raw -serial   protocol\n\
+    -P port   -l user   -pw password   -pwfile file\n\
+    -i key   -cert file   -agent   -noagent\n\
+    -L -R -D [address:]port[:host:port]   forwarded ports\n\
+    -A -a   agent forwarding   -X -x   X11 forwarding\n\
+    -t -T   terminal   -N   no shell   -C   compression\n\
+    -m file   remote commands   -nc host:port   tunnel\n\
+    -share   -noshare   -no-trivial-auth   -hostkey key\n\
+    -4 -6   -loghost name   -proxycmd command\n\
+    -preconnectcommand command   -sercfg settings\n\
+    -sessionlog -sshlog -sshrawlog file\n\
+    -logoverwrite   -logappend\n\
+    -host-ca   authorities that certify host keys\n\
+    -cleanup   delete everything that RS-Putty saved\n\
+    --dark   --light";
+/// Runs what the command line asks for. Returns when the configuration window is needed.
+fn start() -> Result<(Option<Profile>, Purpose)> {
+    let args: Vec<String> = std::env::args_os()
+        .skip(1)
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
+    match args.first().map(String::as_str) {
+        Some("--rs-session") => {
+            window::run(window::receive()?)?;
+            std::process::exit(0);
+        }
+        Some("--rs-reconfig") => {
+            let active = args.get(1).is_some_and(|a| a == "active");
+            return Ok((Some(window::receive()?), Purpose::Change { active }));
+        }
+        _ => {}
+    }
+    let c = Cmdline::parse(Tool::Putty, args)?;
+    if c.flag("-help") || c.flag("--help") {
+        dialog::notify(null_mut(), "RS-Putty command line", USAGE, false);
+        std::process::exit(0);
+    }
+    if c.flag("-pgpfp") {
+        let text = "The files of RS-Putty have no PGP signatures. Check them with SHA256SUMS.";
+        dialog::notify(null_mut(), "RS-Putty", text, false);
+        std::process::exit(0);
+    }
+    if ["-host-ca", "--host-ca", "-host_ca", "--host_ca"]
+        .iter()
+        .any(|f| c.flag(f))
+    {
+        unsafe { theme::update() };
+        authorities(null_mut());
+        std::process::exit(0);
+    }
+    if c.flag("-cleanup") {
+        let dir = config_dir()?;
+        let text = format!(
+            "This removes ALL saved sessions, host keys and certification authorities of RS-Putty \
+             for this user:\n\n{}\n\nTHIS PROCESS WILL DESTROY YOUR SAVED SESSIONS.\nContinue?",
+            dir.display()
+        );
+        if dialog::confirm(null_mut(), "RS-Putty Warning", &text) {
+            std::fs::remove_dir_all(&dir)
+                .with_context(|| format!("Could not delete {}", dir.display()))?;
+        }
+        std::process::exit(0);
+    }
+    if c.host.is_none() && !c.given("-load") {
+        let (p, _) = c.profile(Tool::Putty, None)?;
+        return Ok((Some(p), Purpose::Open));
+    }
+    let (p, ready) = c.profile(Tool::Putty, c.host.as_deref())?;
+    if !ready {
+        return Ok((Some(p), Purpose::Open));
+    }
+    if p.options.windows_terminal {
+        p.validate()?;
+        console::launch(&p, &p.connect_to)?;
+    } else {
+        window::run(p)?;
+    }
+    std::process::exit(0)
+}
 fn main() {
+    let (profile, purpose) = match start() {
+        Ok(start) => start,
+        Err(e) => rs_putty::fail("RS-Putty", &format!("{e:#}")),
+    };
     let result = tauri::Builder::default()
-        .setup(|app| {
+        .setup(move |app| {
             let win = tauri::WindowBuilder::new(app, "main")
-                .title("rs-putty Configuration")
+                .title(match purpose {
+                    Purpose::Open => "RS-Putty Configuration",
+                    _ => "RS-Putty Reconfiguration",
+                })
                 .inner_size(450., 410.)
                 .resizable(false)
                 .maximizable(false)
@@ -908,7 +1670,7 @@ fn main() {
             unsafe {
                 let h = win.hwnd()?.0 as HWND;
                 theme::update();
-                let ui = Ui::new(h).map_err(std::io::Error::other)?;
+                let ui = Ui::new(h, profile, purpose).map_err(std::io::Error::other)?;
                 let host = ui.ctl(HOST);
                 UI.with(|s| *s.borrow_mut() = Some(ui));
                 if SetWindowSubclass(h, Some(proc), 12, 0) == 0 {
@@ -933,6 +1695,6 @@ fn main() {
         })
         .run(tauri::generate_context!());
     if let Err(e) = result {
-        unsafe { error(null_mut(), &e.to_string()) }
+        error(null_mut(), &e.to_string());
     }
 }

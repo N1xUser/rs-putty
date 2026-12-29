@@ -1,0 +1,41 @@
+RS-Putty secure Copy client
+Usage: rs-pscp [options] [user@]host:source target
+       rs-pscp [options] source [source...] [user@]host:target
+       rs-pscp [options] -ls [user@]host:filespec
+Options:
+  -V        print version information and exit
+  -p        preserve file attributes
+  -q        quiet, don't show statistics
+  -r        copy directories recursively
+  -v        show verbose messages
+  -load sessname  Load settings from saved session
+  -P port   connect to specified port
+  -l user   connect with specified username
+  -pw passw  login with specified password (visible to other programs)
+  -pwfile file   login with password read from specified file
+  -4 -6     force use of IPv4 or IPv6
+  -C        enable compression
+  -i key    private key file for user authentication
+  -cert file
+            certificate file to use with the private key
+  -noagent  disable use of the agent (RS-Pageant)
+  -agent    enable use of the agent (RS-Pageant)
+  -no-trivial-auth
+            disconnect if SSH authentication succeeds trivially
+  -hostkey keyid
+            manually specify a host key (may be repeated)
+  -batch    disable all interactive prompts
+  -no-sanitise-stderr  don't strip control chars from standard error
+  -proxycmd command
+            use 'command' as local proxy
+  -preconnectcommand command
+            run 'command' before making network connection
+  -unsafe   allow server-side wildcards (DANGEROUS)
+  -sftp     force use of SFTP protocol
+  -scp      force use of SCP protocol
+  -sshlog file
+  -sshrawlog file
+            log protocol details to a file
+  -logoverwrite
+  -logappend
+            control what happens when a log file already exists

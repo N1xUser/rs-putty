@@ -117,6 +117,14 @@ unsafe fn set_theme(h: HWND, name: &str) {
     let name = wide(name);
     SetWindowTheme(h, if dark() { name.as_ptr() } else { null() }, null());
 }
+/// Applies the current mode to the title bar and scroll bar of a window.
+pub unsafe fn window_frame(h: HWND) {
+    use windows_sys::Win32::Graphics::Dwm::*;
+    set_theme(h, "DarkMode_Explorer");
+    let on = dark() as i32;
+    let attribute = DWMWA_USE_IMMERSIVE_DARK_MODE as u32;
+    DwmSetWindowAttribute(h, attribute, &on as *const _ as *const _, 4);
+}
 unsafe fn class(h: HWND) -> String {
     let mut buf = [0u16; 24];
     let n = GetClassNameW(h, buf.as_mut_ptr(), 24);
